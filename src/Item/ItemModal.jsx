@@ -35,6 +35,18 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                   disabled
                 />
               </div>
+                <div className="col-md-6">
+                <label htmlFor="inputQuantity" className="form-label">
+                  Item Type
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputQuantity"
+                  placeholder={data?.itemType}
+                  disabled
+                />
+              </div>
               <div className="col-md-6">
                 <label htmlFor="inputQuantity" className="form-label">
                   Quantity

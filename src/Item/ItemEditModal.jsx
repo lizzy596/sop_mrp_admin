@@ -2,10 +2,12 @@ import React, { useState, useCallback, useEffect } from "react";
 import { TextInput } from "../shared/components/InputComponents";
 import { createItemValidate } from "./item.validation";
 import itemService from "./item.service";
+import { ITEM_TYPES, DEFAULT_ITEM_TYPE } from "./item.constants";
 
 const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
   const [itemNumber, setItemNumber] = useState("");
+  const [itemType, setItemType] = useState(DEFAULT_ITEM_TYPE);
   const [quantity, setQuantity] = useState("");
   const [description, setDescription] = useState("");
 
@@ -13,10 +15,12 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   useEffect(() => {
     if (data) {
       setItemNumber(data?.itemNumber || "");
+      setItemType(data?.itemType || DEFAULT_ITEM_TYPE);
       setQuantity(data?.quantity !== undefined && data?.quantity !== null ? String(data.quantity) : "");
       setDescription(data?.description || "");
     } else {
       setItemNumber("");
+      setItemType(DEFAULT_ITEM_TYPE);
       setQuantity("");
       setDescription("");
     }
@@ -26,6 +30,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const closeModal = useCallback(() => {
     toggle();
     setItemNumber("");
+    setItemType(DEFAULT_ITEM_TYPE);
     setQuantity("");
     setDescription("");
     setErrors({});
@@ -34,6 +39,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const handleSaveItem = useCallback(async () => {
     const payload = {
       itemNumber,
+      itemType,
       quantity: quantity === "" ? "" : Number(quantity),
       description,
     };
@@ -62,7 +68,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     } catch (error) {
       console.error(error.message);
     }
-  }, [itemNumber, quantity, description, data, handleSubmit, closeModal]);
+  }, [itemNumber, itemType, quantity, description, data, handleSubmit, closeModal]);
 
   return (
     <div
@@ -98,6 +104,32 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   onFocus={() => setErrors({})}
                 />
               </div>
+
+              {/* Item Type Dropdown */}
+              <div className="col-md-12">
+                <label htmlFor="itemTypeId" className="form-label">
+                  Item Type <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="itemTypeId"
+                  className={`form-select ${errors?.itemType ? "is-invalid" : ""}`}
+                  value={itemType}
+                  onChange={(e) => {
+                    setItemType(e.target.value);
+                    setErrors({});
+                  }}
+                >
+                  {ITEM_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+                {errors?.itemType && (
+                  <div className="invalid-feedback">{errors.itemType}</div>
+                )}
+              </div>
+
               <div className="col-md-12">
                 <TextInput
                   id={"itemQuantityId"}
