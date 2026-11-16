@@ -9,34 +9,21 @@ const accessColor = {
   support: 'text-primary text-uppercase',
 };
 
-const bomColumns = (setView, deleteById, updateBomById, setSelectedEditBom, setIsEditOpen) => {
+const bomColumns = (getBomDetails, deleteById, updateBomById, editBomDetails, setIsEditOpen) => {
   const { role } = authService.userValue;
   return [
     {
-      name: 'Product Id',
-      field: 'parentItemId',
-      maxWidth: '50px',
-      selector: (row) => <span className={"name-text"}>{row?.parentItemId}</span>,
-      sortable: true,
-    },
-    {
-      name: 'Part Id',
-      field: 'childItemId',
-      maxWidth: '50px',
-      selector: (row) => <span className={"name-text"}>{row?.childItemId}</span>,
-      sortable: true,
-    },
-     {
-      name: 'Quantity',
-      field: 'quantity',
+      name: 'Product Number',
+      field: 'productNumber',
       maxWidth: '150px',
-      selector: (row) => <span className={"name-text"}>{row?.bomType}</span>,
+      selector: (row) => <span className={"name-text"}>{row?.productNumber}</span>,
       sortable: true,
     },
     {
-      name: 'Description',
-      field: 'description',
-      selector: (row) => row.description,
+      name: 'Product Description',
+      field: 'productDescription',
+      maxWidth: '250px',
+      selector: (row) => <span className={"name-text"}>{row?.productDescription}</span>,
       sortable: true,
     },
     {
@@ -47,7 +34,7 @@ const bomColumns = (setView, deleteById, updateBomById, setSelectedEditBom, setI
             <button
               type="button"
               className="btn btn-outline-primary"
-              onClick={() => setView(row)}
+              onClick={() => getBomDetails(row.id)}
             >
               <i className="bi bi-eye"></i>
             </button>
@@ -77,19 +64,19 @@ const bomColumns = (setView, deleteById, updateBomById, setSelectedEditBom, setI
                 type="button"
                 className="btn btn-outline-warning"
                 onClick={() => {
-                  setSelectedEditBom(row);
+                  editBomDetails(row.id);
                   setIsEditOpen(true);
                 }}
               >
                 <i className="bi bi-pencil-square"></i>
               </button>
             )}
-              {(row.bomType === 'SUB_ASSEMBLY' || row.bomType === 'FINISHED_GOOD' ) && (
+            {(row.bomType === 'COMPONENT' || row.bomType === 'FINAL') && (
               <button
                 type="button"
                 className="btn btn-outline-success"
                 onClick={() => {
-                  setSelectedEditBom(row);
+                  editBomDetails(row.id);
                   setIsEditOpen(true);
                 }}
               >

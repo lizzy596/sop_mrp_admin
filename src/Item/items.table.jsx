@@ -1,13 +1,13 @@
 import authService from '../Auth/auth.service';
 
-const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, setIsEditOpen) => {
+const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, setIsEditOpen, openAddModal) => {
   const { role } = authService.userValue;
   
   return [
     {
       name: 'Item Number',
       field: 'itemNumber',
-      maxWidth: '150px',
+      maxWidth: '50px',
       selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
       sortable: true,
     },
@@ -21,7 +21,7 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
     {
       name: 'Item Type',
       field: 'itemType',
-      maxWidth: '80px',
+      maxWidth: '150px',
       selector: (row) => <span className="name-text">{row?.itemType}</span>,
       sortable: true,
     },
@@ -29,7 +29,6 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
       name: 'Description',
       field: 'description',
       maxWidth: '350px',
-
       selector: (row) => row?.description,
       sortable: true,
     },
@@ -47,7 +46,7 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
               <i className="bi bi-eye"></i>
             </button>
 
-            {/* Delete Button (Based on Role Permissions) */}
+            {/* Delete Button */}
             {role !== "systemAdmin" ? (
               row?.role !== "admin" && (
                 <button
@@ -82,15 +81,12 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
               </button>
             )}
 
-            {/* Sub-assembly / Finished Good Add Button */}
-            {(row?.itemType === 'COMPONENT' || row?.itemType === 'FINAL') && (
+            {/* Add to BOM Button (Plus-Square) */}
+            {(row?.itemType === 'BASE' || row?.itemType === 'COMPONENT') && (
               <button
                 type="button"
                 className="btn btn-outline-success"
-                onClick={() => {
-                  setSelectedEditItem(row);
-                  setIsEditOpen(true);
-                }}
+                onClick={() => openAddModal(row)} // ✅ Triggers AddItemtoBomModal
               >
                 <i className="bi bi-plus-square"></i>
               </button>
