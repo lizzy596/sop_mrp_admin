@@ -28,7 +28,7 @@ export function register(params) {
     const token = tokens.accessToken;
     // Fallback parser if LocalDateTime gives your browser any trouble:
     const expires = new Date(tokens.accessExpires); 
-    console.log('USER', user)
+  
     
     userSubject.next({ ...user, token });
     startRefreshTokenTimer(expires);
@@ -42,7 +42,6 @@ export function login({ email, password }) {
     const token = tokens.accessToken;
     // Fallback parser if LocalDateTime gives your browser any trouble:
     const expires = new Date(tokens.accessExpires); 
-    console.log('USER', user)
     
     userSubject.next({ ...user, token });
     startRefreshTokenTimer(expires);

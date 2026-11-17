@@ -7,7 +7,6 @@ export function createBom(params) {
 }
 
 export function createBomItem(bomItem) {
-  console.log('create bom service', bomItem)
   return authHttp.post('/api/bomitems/item', bomItem);
 }
 export function getAllBoms(params) {
@@ -15,9 +14,22 @@ export function getAllBoms(params) {
   return authHttp.get(`/api/boms?${query}`)
 }
 
-export function getBomDetailsById(id) {
+export function getBomById(id) {
   return authHttp.get(`/api/boms/${id}`);
 }
+
+export function getBomByItemId(itemId) {
+  return authHttp.get(`api/boms/${itemId}/bom`);
+}
+
+export function updateBomItem(id, bomItem) {
+  return authHttp.put(`/api/bomitems/${id}`, bomItem);
+}
+
+export function deleteBomItem(id) {
+  return authHttp.delete(`/api/bomitems/${id}`);
+}
+
 
 export function updateBom(id, bom) {
   return authHttp.put(`/api/boms/${id}`, bom);
@@ -40,9 +52,12 @@ const bomService = {
   createBom,
   createBomItem,
   getAllBoms,
-  getBomDetailsById,
+  getBomById,
+  getBomByItemId,
   updateBom,
+  updateBomItem,
   deleteBom,
+  deleteBomItem,
   getTimeSeries,
 }
 

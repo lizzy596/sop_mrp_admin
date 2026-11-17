@@ -5,7 +5,6 @@ import authService from '../../Auth/auth.service';
 const RequireAuth = ({ children, roles }) => {
   let location = useLocation();
   const userValue = authService.userValue;
-  console.log('userValue', userValue)
   if (!userValue)
     return <Navigate to="/login" state={{ from: location }} replace />;
 

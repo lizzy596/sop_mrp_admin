@@ -51,19 +51,19 @@ const Items = () => {
 
   // State for AddItemtoBomModal
   const [isAddBomModalOpen, setIsAddBomModalOpen] = useState(false);
-  const [selectedItemForBom, setSelectedItemForBom] = useState(null);
-  const [availableBoms, setAvailableBoms] = useState([]);
+  const [selectedBom, setSelectedBom] = useState(null);
 
   const openAddBomModal = async (row) => {
-    setSelectedItemForBom(row);
     try {
+            console.log('get bom by bom id', row.id)
       // Fetch available parent BOM products from server for the dropdown
-      const res = await bomService.getAllBoms(); 
-      console.log('boms', res.data.results);
-      setAvailableBoms(res.data.results || res);
+      const res = await bomService.getBomByItemId(row.id); 
+
+      console.log('what was retreived', res)
+      setSelectedBom(res.data || res);
     } catch (err) {
       console.error("Failed to load BOM list", err);
-      setAvailableBoms([]);
+     // setAvailableBoms([]);
     }
     setIsAddBomModalOpen(true);
   };
@@ -138,10 +138,10 @@ const Items = () => {
         <AddItemtoBomModal
           isOpen={isAddBomModalOpen}
           toggle={() => setIsAddBomModalOpen(!isAddBomModalOpen)}
-          itemData={selectedItemForBom}
-          bomsList={availableBoms}
+          bomDetails={selectedBom}
           handleSubmit={handleRefreshQuery}
-          title="Add Item to Bill of Materials"
+         
+
         />
       </div>
     </SearchDataProvider>

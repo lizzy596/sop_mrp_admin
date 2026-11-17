@@ -7,14 +7,14 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
     {
       name: 'Item Number',
       field: 'itemNumber',
-      maxWidth: '50px',
+      width: '120px',
       selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
       sortable: true,
     },
     {
       name: 'Quantity',
       field: 'quantity',
-      maxWidth: '20px',
+      width: '100px',
       selector: (row) => <span className="name-text">{row?.quantity}</span>,
       sortable: true,
     },
@@ -82,11 +82,11 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
             )}
 
             {/* Add to BOM Button (Plus-Square) */}
-            {(row?.itemType === 'BASE' || row?.itemType === 'COMPONENT') && (
+            {(row?.itemType === 'FINAL' || row?.itemType === 'COMPONENT') && (
               <button
                 type="button"
                 className="btn btn-outline-success"
-                onClick={() => openAddModal(row)} // ✅ Triggers AddItemtoBomModal
+                onClick={() => openAddModal(row)} 
               >
                 <i className="bi bi-plus-square"></i>
               </button>
