@@ -55,6 +55,14 @@ const sidebarMenuList = [
     icon: "wallet",
     isActiveIcon: "wallet-fill",
     roles: ['systemAdmin', 'admin'],
+  },
+
+    {
+    label: "WorkOrders",
+    path: "/workorders",
+    icon: "file-earmark-bar-graph",
+    isActiveIcon: "wallet-fill",
+    roles: ['systemAdmin', 'admin'],
   }
     
   // {

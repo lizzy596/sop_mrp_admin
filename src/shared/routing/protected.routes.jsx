@@ -10,6 +10,7 @@ import ServerErrors from '../../Server/ServerErrors.view';
 import ServerLogs from '../../Server/ServerLogs.view';
 import Items from '../../Item/Items.view';
 import Boms from '../../Bom/Boms.view';
+import WorkOrders from '../../WorkOrder/WorkOrder.view';
 
 const protectedRoutes = [
   {
@@ -39,6 +40,13 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: Boms,
+  },
+     {
+    path: '/workorders',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: WorkOrders,
   },
   {
     path: '/ai',

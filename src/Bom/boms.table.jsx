@@ -1,14 +1,5 @@
 import authService from '../Auth/auth.service';
 
-const accessColor = {
-  admin: 'text-primary text-uppercase',
-  bom: 'text-black text-uppercase',
-  systemAdmin: 'text-danger text-uppercase',
-  fecAdmin: 'text-info text-uppercase',
-  fecOperator: 'text-warning text-uppercase',
-  support: 'text-primary text-uppercase',
-};
-
 const bomColumns = (getBomDetails, deleteById, updateBomById, editBomDetails, setIsEditOpen) => {
   const { role } = authService.userValue;
   return [

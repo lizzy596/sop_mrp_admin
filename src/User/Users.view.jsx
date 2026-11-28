@@ -77,7 +77,7 @@ const Users = () => {
         <div className="row">
           <div className="col-11">
             <DataTableCard
-              title={'System Users'}
+              title={'Users'}
               columns={userColumns(
                 setSelectedItem,
                 deleteById,

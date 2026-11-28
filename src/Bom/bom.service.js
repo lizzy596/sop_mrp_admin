@@ -1,4 +1,3 @@
-import { authService } from "../Auth/auth.service";
 import authHttp from "../Auth/authHttp.service";
 import queryString from "query-string";
 

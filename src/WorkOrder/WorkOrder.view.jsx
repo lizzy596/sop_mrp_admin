@@ -5,7 +5,7 @@ import WorkOrderEditModal from './WorkOrderEditModal';
 import WorkOrderModal from './WorkOrderModal';
 import useDataModal from '../shared/hooks/useDataModal';
 import useTableData from '../shared/hooks/useTableData';
-import workOrderColumns from './workOrders.table';
+import workOrderColumns from './WorkOrders.table';
 import { SearchDataProvider } from '../shared/context/search-context';
 import authService from '../Auth/auth.service';
 import workOrderService from './workOrder.service';
@@ -26,6 +26,7 @@ const WorkOrders = () => {
     refetch
   } = useTableData('workOrders', workOrderService.getAllWorkOrders);
 
+
     const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
   // Destructure setSelectedEditWorkOrder from your edit modal hook
 const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = useEditModal();
@@ -33,7 +34,6 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
     const getWorkOrderDetails = useCallback(async (id) => {
     try {
       const res = await workOrderService.getWorkOrderById(id);
-      console.log('adsfjasdfopjdfsjasdfo[jfosdj', res)
       setSelectedItem(res.data)
       refetch();
     } catch {
@@ -95,7 +95,7 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
         <div className="row">
           <div className="col-11">
             <DataTableCard
-              title={'System WorkOrders'}
+              title={'Work Orders'}
               columns={workOrderColumns(
                 getWorkOrderDetails,
                 deleteById,

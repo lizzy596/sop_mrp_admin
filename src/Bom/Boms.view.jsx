@@ -33,7 +33,6 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
     const getBomDetails = useCallback(async (id) => {
     try {
       const res = await bomService.getBomById(id);
-      console.log('adsfjasdfopjdfsjasdfo[jfosdj', res)
       setSelectedItem(res.data)
       refetch();
     } catch {
@@ -95,7 +94,7 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
         <div className="row">
           <div className="col-11">
             <DataTableCard
-              title={'System Boms'}
+              title={'Boms'}
               columns={bomColumns(
                 getBomDetails,
                 deleteById,
