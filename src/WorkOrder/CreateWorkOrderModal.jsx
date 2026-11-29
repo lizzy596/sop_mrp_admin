@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 const WORK_ORDER_STATUSES = [
   "PLANNED",
@@ -9,53 +9,124 @@ const WORK_ORDER_STATUSES = [
   "CANCELLED",
 ];
 
-const toLocalInputValue = (isoString) => {
-  if (!isoString) return "";
-  const date = new Date(isoString);
+const ALLOWED_TARGET_ITEM_TYPES = new Set(["FINAL", "COMPONENT"]);
+
+const toDateInputValue = (value) => {
+  if (!value) return "";
+
+  const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(String(value).trim());
+  if (isoMatch) return isoMatch[1];
+
+  const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
+
   const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
-    date.getHours()
-  )}:${pad(date.getMinutes())}`;
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
+    date.getUTCDate()
+  )}`;
 };
 
-const toIsoOffsetString = (localValue) => {
-  if (!localValue) return null;
-  const date = new Date(localValue);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+const toIsoDateString = (dateValue) => {
+  if (!dateValue) return null;
+  const trimmed = String(dateValue).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
 };
 
-const buildInitialForm = (data) => ({
-  workOrderNumber: data?.workOrder?.workOrderNumber ?? "",
-  targetItemId:
+const extractList = (source, keys) => {
+  if (Array.isArray(source)) return source;
+  for (const key of keys) {
+    if (Array.isArray(source?.[key])) return source[key];
+    if (Array.isArray(source?.[key]?.results)) return source[key].results;
+    if (Array.isArray(source?.[key]?.content)) return source[key].content;
+  }
+  return [];
+};
+
+const buildInitialForm = (data, eligibleItems) => {
+  const preselectedItemId =
     data?.targetItemId ??
     data?.workOrder?.targetItemId ??
     data?.workOrder?.itemId ??
-    "",
-  quantity: data?.quantity ?? 1,
-  assignedTo: data?.assignedTo ?? data?.workOrder?.assignedTo ?? "",
-  status: data?.status ?? data?.workOrder?.status ?? "PLANNED",
-  dueBy: toLocalInputValue(data?.dueBy ?? data?.workOrder?.dueBy),
-});
+    "";
+  const matchedItem = eligibleItems.find(
+    (item) => String(item.id) === String(preselectedItemId)
+  );
+
+  const assignedToVal = data?.assignedTo ?? data?.workOrder?.assignedTo;
+
+  return {
+    targetItemId: matchedItem ? String(matchedItem.id) : "",
+    quantity: data?.quantity ?? 1,
+    assignedTo:
+      assignedToVal !== null && assignedToVal !== undefined && assignedToVal !== ""
+        ? String(assignedToVal)
+        : "",
+    status: data?.status ?? data?.workOrder?.status ?? "PLANNED",
+    dueBy: toDateInputValue(data?.dueBy ?? data?.workOrder?.dueBy),
+    notes: data?.notes ?? data?.workOrder?.notes ?? "",
+  };
+};
 
 const CreateWorkOrderModal = ({
   isOpen,
   toggle,
   data,
+  items = [],
+  users = [],
   title = "Create Work Order",
   onSubmit,
   onCreated,
 }) => {
-  const [form, setForm] = useState(() => buildInitialForm(data));
+  const eligibleItems = useMemo(() => {
+    const rawItems = [
+      ...extractList(items, ["items", "data"]),
+      ...extractList(data, ["items", "eligibleItems"]),
+    ];
+
+    const dedupedById = new Map();
+    for (const item of rawItems) {
+      if (item?.id == null) continue;
+      const itemType = String(item?.type ?? item?.itemType ?? "").toUpperCase();
+      if (ALLOWED_TARGET_ITEM_TYPES.has(itemType)) {
+        dedupedById.set(item.id, item);
+      }
+    }
+    return Array.from(dedupedById.values());
+  }, [items, data]);
+
+  const userOptions = useMemo(() => {
+    const rawUsers = [
+      ...extractList(users, ["users", "data"]),
+      ...extractList(data, ["users"]),
+    ];
+
+    const dedupedById = new Map();
+    for (const user of rawUsers) {
+      if (user?.id == null) continue;
+      dedupedById.set(user.id, user);
+    }
+    return Array.from(dedupedById.values());
+  }, [users, data]);
+
+  const [form, setForm] = useState(() => buildInitialForm(data, eligibleItems));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
-      setForm(buildInitialForm(data));
+      setForm(buildInitialForm(data, eligibleItems));
       setError(null);
     }
+    // Intentionally re-initialize only when the modal opens or initial `data` changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, data]);
+
+  const selectedItem = useMemo(
+    () =>
+      eligibleItems.find((item) => String(item.id) === String(form.targetItemId)) ||
+      null,
+    [eligibleItems, form.targetItemId]
+  );
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -66,27 +137,28 @@ const CreateWorkOrderModal = ({
     e.preventDefault();
     setError(null);
 
-    const payload = {
-      workOrderNumber: form.workOrderNumber.trim(),
-      targetItemId: form.targetItemId === "" ? null : Number(form.targetItemId),
-      quantity: form.quantity === "" ? null : Number(form.quantity),
-      assignedTo: form.assignedTo === "" ? null : Number(form.assignedTo),
-      status: form.status || "PLANNED",
-      dueBy: toIsoOffsetString(form.dueBy),
-    };
+    const targetItemId = form.targetItemId === "" ? null : Number(form.targetItemId);
+    const quantity = form.quantity === "" ? null : Number(form.quantity);
+    const assignedTo = form.assignedTo === "" ? null : Number(form.assignedTo);
+    const trimmedNotes = form.notes.trim();
 
-    if (!payload.workOrderNumber) {
-      setError("Work order number is required.");
+    if (!targetItemId || targetItemId <= 0) {
+      setError("Please select a valid target item.");
       return;
     }
-    if (!payload.targetItemId || payload.targetItemId <= 0) {
-      setError("Target item ID must be a positive number.");
-      return;
-    }
-    if (!payload.quantity || payload.quantity <= 0) {
+    if (!quantity || quantity <= 0) {
       setError("Quantity must be greater than 0.");
       return;
     }
+
+    const payload = {
+      targetItemId,
+      quantity,
+      assignedTo,
+      status: form.status || "PLANNED",
+      dueBy: toIsoDateString(form.dueBy),
+      notes: trimmedNotes.length > 0 ? trimmedNotes : null,
+    };
 
     if (!onSubmit) {
       toggle?.();
@@ -118,7 +190,7 @@ const CreateWorkOrderModal = ({
           <div className="modal-header">
             <h5 className="modal-title">
               {title}
-              {data?.workOrder?.productNumber ? `: ${data.workOrder.productNumber}` : ""}
+              {selectedItem?.itemNumber ? `: ${selectedItem.itemNumber}` : ""}
             </h5>
             <button
               type="button"
@@ -139,37 +211,44 @@ const CreateWorkOrderModal = ({
 
               <div className="row g-3 mb-4">
                 <div className="col-md-6">
-                  <label htmlFor="workOrderNumber" className="form-label">
-                    Work Order Number
+                  <label htmlFor="targetItemId" className="form-label">
+                    Target Item
                   </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    id="workOrderNumber"
-                    name="workOrderNumber"
-                    maxLength={64}
-                    value={form.workOrderNumber}
+                  <select
+                    className="form-select"
+                    id="targetItemId"
+                    name="targetItemId"
+                    value={form.targetItemId}
                     onChange={handleChange}
-                    placeholder="e.g. WO-2026-001"
                     required
-                  />
+                  >
+                    <option value="">Select target item...</option>
+                    {eligibleItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.itemNumber}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="col-md-6">
-                  <label htmlFor="targetItemId" className="form-label">
-                    Target Item ID
+                  <label htmlFor="assignedTo" className="form-label">
+                    Assigned To
                   </label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    id="targetItemId"
-                    name="targetItemId"
-                    min={1}
-                    value={form.targetItemId}
+                  <select
+                    className="form-select"
+                    id="assignedTo"
+                    name="assignedTo"
+                    value={form.assignedTo}
                     onChange={handleChange}
-                    placeholder="e.g. 1"
-                    required
-                  />
+                  >
+                    <option value="">Unassigned</option>
+                    {userOptions.map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.email}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="col-md-4">
@@ -208,27 +287,11 @@ const CreateWorkOrderModal = ({
                 </div>
 
                 <div className="col-md-4">
-                  <label htmlFor="assignedTo" className="form-label">
-                    Assigned To (User ID)
-                  </label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    id="assignedTo"
-                    name="assignedTo"
-                    min={1}
-                    value={form.assignedTo}
-                    onChange={handleChange}
-                    placeholder="Optional"
-                  />
-                </div>
-
-                <div className="col-md-6">
                   <label htmlFor="dueBy" className="form-label">
                     Due By
                   </label>
                   <input
-                    type="datetime-local"
+                    type="date"
                     className="form-control"
                     id="dueBy"
                     name="dueBy"
@@ -237,17 +300,18 @@ const CreateWorkOrderModal = ({
                   />
                 </div>
 
-                <div className="col-md-6">
-                  <label htmlFor="inputDescription" className="form-label">
-                    BOM Description
+                <div className="col-12">
+                  <label htmlFor="notes" className="form-label">
+                    Notes
                   </label>
-                  <input
-                    type="text"
+                  <textarea
                     className="form-control"
-                    id="inputDescription"
-                    value={data?.workOrder?.productDescription || ""}
-                    placeholder="No description provided"
-                    disabled
+                    id="notes"
+                    name="notes"
+                    rows="3"
+                    value={form.notes}
+                    onChange={handleChange}
+                    placeholder="Optional work order notes..."
                   />
                 </div>
               </div>
@@ -257,9 +321,19 @@ const CreateWorkOrderModal = ({
               {/* Mapped BOM Items */}
               <h6 className="mb-3">Associated Items</h6>
               {data?.items && data.items.length > 0 ? (
-                data.items.map((item) => (
-                  <WorkOrderItem key={item.id} data={item} />
-                ))
+                <ul className="list-group list-group-flush">
+                  {data.items.map((item, idx) => (
+                    <li
+                      key={item.id ?? `${item.itemNumber ?? "item"}-${idx}`}
+                      className="list-group-item px-0 d-flex justify-content-between"
+                    >
+                      <span>{item.itemNumber || item.name || `Item #${item.id}`}</span>
+                      <span className="text-muted">
+                        Qty: {item.quantity ?? item.expectedQuantity ?? "—"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className="text-muted mb-0">No items found for this BOM.</p>
               )}

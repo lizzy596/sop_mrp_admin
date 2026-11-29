@@ -9,6 +9,27 @@ const STATUS_BADGE_CLASS = {
   CANCELLED: "bg-danger",
 };
 
+const pad2 = (num) => String(num).padStart(2, "0");
+
+const formatDueDate = (value) => {
+  if (!value) return "—";
+
+  // Handle ISO calendar date strings like "2026-12-15" without local timezone shift
+  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value).trim());
+  if (isoDateMatch) {
+    const [, year, month, day] = isoDateMatch;
+    return `${month}-${day}-${year.slice(-2)}`;
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  const day = pad2(date.getUTCDate());
+  const month = pad2(date.getUTCMonth() + 1);
+  const year = String(date.getUTCFullYear()).slice(-2);
+  return `${month}-${day}-${year}`;
+};
+
 const formatDateTime = (value) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -68,9 +89,9 @@ const workOrderColumns = (
       sortable: true,
     },
     {
-      name: "Quantity",
+      name: "QTY",
       field: "quantity",
-      maxWidth: "110px",
+      maxWidth: "40px",
       selector: (row) => (
         <span className="name-text">{row?.quantity ?? 0}</span>
       ),
@@ -91,18 +112,9 @@ const workOrderColumns = (
     {
       name: "Due By",
       field: "dueBy",
-      maxWidth: "175px",
+      maxWidth: "130px",
       selector: (row) => (
-        <span className="name-text">{formatDateTime(row?.dueBy)}</span>
-      ),
-      sortable: true,
-    },
-    {
-      name: "Created",
-      field: "createdAt",
-      maxWidth: "175px",
-      selector: (row) => (
-        <span className="name-text">{formatDateTime(row?.createdAt)}</span>
+        <span className="name-text">{formatDueDate(row?.dueBy)}</span>
       ),
       sortable: true,
     },
