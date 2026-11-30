@@ -13,6 +13,7 @@ import workOrderService from './workOrder.service';
 import userService from '../User/user.service';
 import itemService from '../Item/item.service';
 import CreateWorkOrderModal from './CreateWorkOrderModal';
+import EditWorkOrderModal from './EditWorkOrderModal';
 
 const ALLOWED_ITEM_TYPES = new Set(['FINAL', 'COMPONENT']);
 
@@ -93,7 +94,7 @@ const WorkOrders = () => {
   const getWorkOrderDetails = useCallback(
     async (id) => {
       try {
-        const res = await workOrderService.getWorkOrderById(id);
+        const res = await workOrderService.getWorkOrderDetails(id);
         setSelectedItem(res.data);
         refetch();
       } catch {
@@ -102,6 +103,8 @@ const WorkOrders = () => {
     },
     [refetch, setSelectedItem]
   );
+
+ 
 
   const editWorkOrderDetails = useCallback(
     async (id) => {
@@ -207,12 +210,13 @@ const WorkOrders = () => {
           title={'WorkOrder'}
         />
 
-        <WorkOrderEditModal
-          isOpen={isEditOpen}
+        <EditWorkOrderModal
+         isOpen={isEditOpen}
           toggle={() => setIsEditOpen((prev) => !prev)}
           data={selectedEditItem}
-          handleSubmit={handleRefreshQuery}
-          title={selectedEditItem ? 'Edit WorkOrder' : 'Add WorkOrder'}
+          users={dropdownUsers}
+          onSubmit={updateWorkOrderById}
+          title="Edit WorkOrder"
         />
 
         <CreateWorkOrderModal

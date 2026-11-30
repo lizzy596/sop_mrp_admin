@@ -8,7 +8,7 @@ const formatDueDate = (value) => {
   const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value).trim());
   if (isoDateMatch) {
     const [, year, month, day] = isoDateMatch;
-    return `${day}-${month}-${year.slice(-2)}`;
+    return `${month}-${day}-${year.slice(-2)}`;
   }
 
   const date = new Date(value);
@@ -135,7 +135,7 @@ const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) 
                 />
               </div>
 
-              <div className="col-12">
+             {workOrder?.notes?.trim()?.length > 0 &&  <div className="col-12">
                 <label className="form-label fw-semibold">Notes</label>
                 <textarea
                   className="form-control"
@@ -148,7 +148,7 @@ const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) 
                   disabled
                   readOnly
                 />
-              </div>
+              </div>}
             </div>
 
             <div className="d-flex align-items-center justify-content-between mt-4 mb-3">

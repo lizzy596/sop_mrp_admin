@@ -316,27 +316,7 @@ const CreateWorkOrderModal = ({
                 </div>
               </div>
 
-              <hr />
-
-              {/* Mapped BOM Items */}
-              <h6 className="mb-3">Associated Items</h6>
-              {data?.items && data.items.length > 0 ? (
-                <ul className="list-group list-group-flush">
-                  {data.items.map((item, idx) => (
-                    <li
-                      key={item.id ?? `${item.itemNumber ?? "item"}-${idx}`}
-                      className="list-group-item px-0 d-flex justify-content-between"
-                    >
-                      <span>{item.itemNumber || item.name || `Item #${item.id}`}</span>
-                      <span className="text-muted">
-                        Qty: {item.quantity ?? item.expectedQuantity ?? "—"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted mb-0">No items found for this BOM.</p>
-              )}
+              
             </div>
 
             <div className="modal-footer">
