@@ -9,6 +9,9 @@ const WORK_ORDER_STATUSES = [
   "CANCELLED",
 ];
 
+const hasValue = (value) =>
+  value !== null && value !== undefined && String(value).trim() !== "";
+
 const toDateInputValue = (value) => {
   if (!value) return "";
 
@@ -41,7 +44,7 @@ const extractList = (source, keys) => {
 };
 
 const formatQuantity = (value) => {
-  if (value === null || value === undefined || value === "") return "—";
+  if (!hasValue(value)) return "—";
   return value;
 };
 
@@ -54,29 +57,36 @@ const buildInitialState = (data) => {
       : [];
 
   return {
-    assignedTo:
-      workOrder?.assignedTo !== null &&
-      workOrder?.assignedTo !== undefined &&
-      workOrder?.assignedTo !== ""
-        ? String(workOrder.assignedTo)
-        : "",
+    assignedTo: hasValue(workOrder?.assignedTo)
+      ? String(workOrder.assignedTo)
+      : "",
     dueBy: toDateInputValue(workOrder?.dueBy),
     status: workOrder?.status ?? "PLANNED",
     notes: workOrder?.notes ?? "",
-    reconciliations: rawReconciliations.map((rec, index) => ({
-      key: rec?.id != null ? `id-${rec.id}` : `comp-${rec?.componentItemId ?? index}`,
-      reconciliationId: rec?.id ?? null,
-      componentItemId: rec?.componentItemId ?? null,
-      componentItemNumber:
-        rec?.componentItemNumber ??
-        (rec?.componentItemId != null ? `Item #${rec.componentItemId}` : "—"),
-      expectedQuantity: rec?.expectedQuantity,
-      actualQuantityUsed:
-        rec?.actualQuantityUsed !== null && rec?.actualQuantityUsed !== undefined
-          ? String(rec.actualQuantityUsed)
-          : "",
-      notes: rec?.notes ?? "",
-    })),
+    reconciliations: rawReconciliations.map((rec, index) => {
+      const initialQty = hasValue(rec?.actualQuantityUsed)
+        ? rec.actualQuantityUsed
+        : hasValue(rec?.expectedQuantity)
+          ? rec.expectedQuantity
+          : "";
+
+      return {
+        key:
+          rec?.id != null
+            ? `id-${rec.id}`
+            : `comp-${rec?.componentItemId ?? index}`,
+        reconciliationId: rec?.id ?? null,
+        componentItemId: rec?.componentItemId ?? null,
+        componentItemNumber:
+          rec?.componentItemNumber ??
+          (rec?.componentItemId != null
+            ? `Item #${rec.componentItemId}`
+            : "—"),
+        expectedQuantity: rec?.expectedQuantity,
+        actualQuantityUsed: initialQty !== "" ? String(initialQty) : "",
+        notes: rec?.notes ?? "",
+      };
+    }),
   };
 };
 
@@ -119,6 +129,16 @@ const EditWorkOrderModal = ({
     }
   }, [isOpen, data]);
 
+  // Prevent background page scrolling while modal is open
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
+
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -143,17 +163,26 @@ const EditWorkOrderModal = ({
     const reconciliationUpdates = [];
     for (const rec of form.reconciliations) {
       const rawQty = String(rec.actualQuantityUsed ?? "").trim();
-      let parsedQty = null;
+      const effectiveQtyStr =
+        rawQty !== ""
+          ? rawQty
+          : hasValue(rec.expectedQuantity)
+            ? String(rec.expectedQuantity).trim()
+            : "";
 
-      if (rawQty !== "") {
-        const numQty = Number(rawQty);
-        if (Number.isNaN(numQty) || numQty < 0) {
-          setError(
-            `Actual quantity used for ${rec.componentItemNumber} must be 0 or greater.`
-          );
-          return;
-        }
-        parsedQty = numQty;
+      if (effectiveQtyStr === "") {
+        setError(
+          `Quantity used is required for ${rec.componentItemNumber}.`
+        );
+        return;
+      }
+
+      const numQty = Number(effectiveQtyStr);
+      if (Number.isNaN(numQty) || numQty < 0) {
+        setError(
+          `Actual quantity used for ${rec.componentItemNumber} must be 0 or greater.`
+        );
+        return;
       }
 
       const trimmedRecNotes = String(rec.notes ?? "").trim();
@@ -161,7 +190,7 @@ const EditWorkOrderModal = ({
       reconciliationUpdates.push({
         reconciliationId: rec.reconciliationId,
         componentItemId: rec.componentItemId,
-        actualQuantityUsed: parsedQty,
+        actualQuantityUsed: numQty,
         notes: trimmedRecNotes.length > 0 ? trimmedRecNotes : null,
       });
     }
@@ -198,11 +227,20 @@ const EditWorkOrderModal = ({
     <div
       className="modal fade show"
       tabIndex="-1"
-      style={{ display: "block", backgroundColor: "rgba(0, 0, 0, 0.5)" }}
+      role="dialog"
+      aria-modal="true"
+      style={{
+        display: "block",
+        backgroundColor: "rgba(0, 0, 0, 0.5)",
+        overflowY: "auto",
+      }}
     >
-      <div className="modal-dialog modal-lg modal-dialog-scrollable">
-        <div className="modal-content">
-          <div className="modal-header">
+      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable my-3 my-sm-4">
+        <div
+          className="modal-content d-flex flex-column"
+          style={{ maxHeight: "calc(100vh - 2rem)" }}
+        >
+          <div className="modal-header flex-shrink-0">
             <h5 className="modal-title">
               {title}
               {workOrder?.workOrderNumber ? `: ${workOrder.workOrderNumber}` : ""}
@@ -216,8 +254,17 @@ const EditWorkOrderModal = ({
             />
           </div>
 
-          <form onSubmit={handleFormSubmit}>
-            <div className="modal-body">
+          <form
+            onSubmit={handleFormSubmit}
+            className="d-flex flex-column flex-grow-1 overflow-hidden"
+          >
+            <div
+              className="modal-body flex-grow-1"
+              style={{
+                overflowY: "auto",
+                WebkitOverflowScrolling: "touch",
+              }}
+            >
               {error && (
                 <div className="alert alert-danger py-2" role="alert">
                   {error}
@@ -359,7 +406,9 @@ const EditWorkOrderModal = ({
                         <tbody>
                           {form.reconciliations.map((rec, index) => (
                             <tr key={rec.key}>
-                              <td className="fw-medium">{rec.componentItemNumber}</td>
+                              <td className="fw-medium">
+                                {rec.componentItemNumber}
+                              </td>
                               <td>{formatQuantity(rec.expectedQuantity)}</td>
                               <td>
                                 <input
@@ -375,7 +424,11 @@ const EditWorkOrderModal = ({
                                       e.target.value
                                     )
                                   }
-                                  placeholder="Not entered"
+                                  placeholder={
+                                    hasValue(rec.expectedQuantity)
+                                      ? String(rec.expectedQuantity)
+                                      : "0"
+                                  }
                                 />
                               </td>
                               <td>
@@ -390,7 +443,7 @@ const EditWorkOrderModal = ({
                                       e.target.value
                                     )
                                   }
-                                  placeholder="Optional item notes..."
+                                  placeholder="Notes..."
                                 />
                               </td>
                             </tr>
@@ -407,7 +460,7 @@ const EditWorkOrderModal = ({
               )}
             </div>
 
-            <div className="modal-footer">
+            <div className="modal-footer flex-shrink-0">
               <button
                 type="button"
                 className="btn btn-secondary"

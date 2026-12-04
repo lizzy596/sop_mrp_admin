@@ -3,14 +3,13 @@ import useEditModal from '../shared/hooks/useEditModal';
 import { DataTableCard } from '../shared/components';
 import ItemEditModal from './ItemEditModal';
 import ItemModal from './ItemModal';
-import AddItemtoBomModal from './AddItemtoBomModal'; // Import your new modal
+import ReplenishItem from './ReplenishItem';
 import useDataModal from '../shared/hooks/useDataModal';
 import useTableData from '../shared/hooks/useTableData';
 import itemColumns from './items.table';
 import { SearchDataProvider } from '../shared/context/search-context';
 import authService from '../Auth/auth.service';
 import itemService from './item.service';
-import bomService from '../Bom/bom.service'; // Import bomService to fetch available BOMs
 
 const Items = () => {
   const { role } = authService.userValue;
@@ -22,55 +21,50 @@ const Items = () => {
     setLimit,
     isLoading,
     setSortBy,
-    sortBy,
     search,
     setSearch,
-    refetch
+    refetch,
   } = useTableData('items', itemService.getAllItems);
 
-  const deleteById = useCallback(async (id) => {
-    try {
-      await itemService.deleteItem(id);
-      refetch();
-    } catch {
-      return;
-    }
-  }, [refetch]);
+  const deleteById = useCallback(
+    async (id) => {
+      try {
+        await itemService.deleteItem(id);
+        refetch();
+      } catch {
+        return;
+      }
+    },
+    [refetch]
+  );
 
-  const updateItemById = useCallback(async (id, update) => {
-    try {
-      await itemService.updateItem(id, update);
-      refetch();
-    } catch {
-      return;
-    }
-  }, [refetch]);
+  const updateItemById = useCallback(
+    async (id, update) => {
+      try {
+        await itemService.updateItem(id, update);
+        refetch();
+      } catch {
+        return;
+      }
+    },
+    [refetch]
+  );
 
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
   const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = useEditModal();
 
-  // State for AddItemtoBomModal
-  const [isAddBomModalOpen, setIsAddBomModalOpen] = useState(false);
-  const [selectedBom, setSelectedBom] = useState(null);
+  // State for ReplenishItem modal
+  const [isReplenishModalOpen, setIsReplenishModalOpen] = useState(false);
+  const [selectedReplenishItem, setSelectedReplenishItem] = useState(null);
 
-  const openAddBomModal = async (row) => {
-    try {
-            console.log('get bom by bom id', row.id)
-      // Fetch available parent BOM products from server for the dropdown
-      const res = await bomService.getBomByItemId(row.id); 
+  const openReplenishModal = useCallback((row) => {
+    setSelectedReplenishItem(row);
+    setIsReplenishModalOpen(true);
+  }, []);
 
-      console.log('what was retreived', res)
-      setSelectedBom(res.data || res);
-    } catch (err) {
-      console.error("Failed to load BOM list", err);
-     // setAvailableBoms([]);
-    }
-    setIsAddBomModalOpen(true);
-  };
-
-  const handleRefreshQuery = async () => {
+  const handleRefreshQuery = useCallback(async () => {
     refetch();
-  };
+  }, [refetch]);
 
   return (
     <SearchDataProvider
@@ -98,7 +92,7 @@ const Items = () => {
                 updateItemById,
                 setSelectedEditItem,
                 setIsEditOpen,
-                openAddBomModal // Pass open handler to columns
+                openReplenishModal
               )}
             />
             {(role === 'admin' || role === 'systemAdmin' || role === 'support') && (
@@ -121,27 +115,24 @@ const Items = () => {
 
         <ItemModal
           isOpen={isOpen}
-          toggle={() => setIsOpen((isOpen) => !isOpen)}
+          toggle={() => setIsOpen((prev) => !prev)}
           data={selectedItem}
           title={'Item'}
         />
 
         <ItemEditModal
           isOpen={isEditOpen}
-          toggle={() => setIsEditOpen((isEditOpen) => !isEditOpen)}
+          toggle={() => setIsEditOpen((prev) => !prev)}
           data={selectedEditItem}
           handleSubmit={handleRefreshQuery}
           title={selectedEditItem ? 'Edit Item' : 'Add Item'}
         />
 
-        {/* Add Item to BOM Modal */}
-        <AddItemtoBomModal
-          isOpen={isAddBomModalOpen}
-          toggle={() => setIsAddBomModalOpen(!isAddBomModalOpen)}
-          bomDetails={selectedBom}
+        <ReplenishItem
+          isOpen={isReplenishModalOpen}
+          toggle={() => setIsReplenishModalOpen((prev) => !prev)}
+          itemDetails={selectedReplenishItem}
           handleSubmit={handleRefreshQuery}
-         
-
         />
       </div>
     </SearchDataProvider>

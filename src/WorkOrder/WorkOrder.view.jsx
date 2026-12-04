@@ -109,7 +109,7 @@ const WorkOrders = () => {
   const editWorkOrderDetails = useCallback(
     async (id) => {
       try {
-        const res = await workOrderService.getWorkOrderById(id);
+        const res = await workOrderService.getWorkOrderDetails(id);
         setSelectedEditItem(res.data);
         refetch();
       } catch {
@@ -135,6 +135,7 @@ const WorkOrders = () => {
     async (id, update) => {
       try {
         await workOrderService.updateWorkOrder(id, update);
+        console.log('updating work order', update)
         refetch();
       } catch {
         return;

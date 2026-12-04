@@ -21,8 +21,9 @@ export function getWorkOrderDetails(id) {
 
 
 export function updateWorkOrder(id, workOrder) {
-  return authHttp.put(`/api/work-orders/${id}`, workOrder);
+  return authHttp.patch(`/api/work-orders/${id}`, workOrder);
 }
+
 
 export function deleteWorkOrder(id) {
   return authHttp.delete(`/api/work-orders/${id}`);
@@ -38,7 +39,6 @@ const workOrderService = {
   getAllWorkOrders,
   getWorkOrderById,
   getWorkOrderDetails,
-  updateWorkOrder,
   updateWorkOrder,
   deleteWorkOrder,
 }

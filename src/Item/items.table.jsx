@@ -82,7 +82,7 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
             )}
 
             {/* Add to BOM Button (Plus-Square) */}
-            {(row?.itemType === 'FINAL' || row?.itemType === 'COMPONENT') && (
+         
               <button
                 type="button"
                 className="btn btn-outline-success"
@@ -90,7 +90,7 @@ const itemColumns = (setView, deleteById, updateItemById, setSelectedEditItem, s
               >
                 <i className="bi bi-plus-square"></i>
               </button>
-            )}
+       
           </div>
         );
       },
