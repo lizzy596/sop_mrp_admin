@@ -1,4 +1,4 @@
-import authHttp from "../Auth/authHttp.service";
+import authHttp from "../../Auth/authHttp.service";
 import queryString from "query-string";
 
 export function getAllLowStockAlerts(params = {}) {

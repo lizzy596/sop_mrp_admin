@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { DataTableCard } from "../shared/components";
-import useDataModal from "../shared/hooks/useDataModal";
-import { SearchDataProvider } from "../shared/context/search-context";
-import lowStockAlertColumns from "./lowStockAlerts.table";
+import { DataTableCard } from "../../shared/components";
+import useDataModal from "../../shared/hooks/useDataModal";
+import { SearchDataProvider } from "../../shared/context/search-context";
+import lowStockAlertColumns from "./lowStockAlert.table";
 import lowStockAlertService from "./lowStockAlert.service";
 
 const LowStockAlerts = () => {
@@ -10,9 +10,9 @@ const LowStockAlerts = () => {
   const [openOnly, setOpenOnly] = useState(false);
   const [itemFilter, setItemFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
-  const [limit, setLimit] = useState(20);
-  const [sortBy, setSortBy] = useState("createdAt");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [sortBy, setSortBy] = useState("createdAt:desc");
   const [isLoading, setIsLoading] = useState(false);
 
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
@@ -28,7 +28,9 @@ const LowStockAlerts = () => {
         ? payload
         : Array.isArray(payload?.content)
           ? payload.content
-          : [];
+          : Array.isArray(payload?.results)
+            ? payload.results
+            : [];
       setRawAlerts(list);
     } catch {
       setRawAlerts([]);
@@ -52,9 +54,11 @@ const LowStockAlerts = () => {
         alert?.id,
         alert?.itemId,
         alert?.itemNumber,
-        alert?.itemName,
+        alert?.itemDescription,
+        alert?.currentQuantity,
+        alert?.safetyStock,
         alert?.notes,
-        alert?.resolvedAt ? "resolved" : "open",
+        alert?.resolved || alert?.resolvedAt ? "resolved" : "open",
       ];
       return haystacks.some((val) =>
         String(val ?? "")
@@ -65,17 +69,23 @@ const LowStockAlerts = () => {
 
     if (!sortBy) return filtered;
 
+    const [field, direction = "asc"] = String(sortBy).split(":");
+    const dirMultiplier = direction.toLowerCase() === "desc" ? -1 : 1;
+
     return [...filtered].sort((a, b) => {
-      const aVal = a?.[sortBy] ?? "";
-      const bVal = b?.[sortBy] ?? "";
-      return String(aVal).localeCompare(String(bVal), undefined, {
-        numeric: true,
-      });
+      const aVal = a?.[field] ?? "";
+      const bVal = b?.[field] ?? "";
+      return (
+        String(aVal).localeCompare(String(bVal), undefined, {
+          numeric: true,
+        }) * dirMultiplier
+      );
     });
   }, [rawAlerts, itemFilter, search, sortBy]);
 
   const paginatedData = useMemo(() => {
-    const start = page * limit;
+    const safePage = Math.max(1, page);
+    const start = (safePage - 1) * limit;
     return filteredAndSorted.slice(start, start + limit);
   }, [filteredAndSorted, page, limit]);
 
@@ -101,21 +111,23 @@ const LowStockAlerts = () => {
 
   const handleFilterByItem = useCallback((itemId) => {
     setItemFilter(String(itemId));
-    setPage(0);
+    setPage(1);
   }, []);
 
   const clearFilters = () => {
     setOpenOnly(false);
     setItemFilter("");
     setSearch("");
-    setPage(0);
+    setPage(1);
   };
 
   return (
     <SearchDataProvider
       value={{
-        data: paginatedData,
-        totalRows: filteredAndSorted.length,
+        data: {
+          results: paginatedData,
+          totalResults: filteredAndSorted.length,
+        },
         limit,
         setLimit,
         page,
@@ -138,7 +150,7 @@ const LowStockAlerts = () => {
                 checked={openOnly}
                 onChange={(e) => {
                   setOpenOnly(e.target.checked);
-                  setPage(0);
+                  setPage(1);
                 }}
               />
               <label htmlFor="openOnlyCheckbox" className="form-check-label">
@@ -154,7 +166,7 @@ const LowStockAlerts = () => {
               value={itemFilter}
               onChange={(e) => {
                 setItemFilter(e.target.value);
-                setPage(0);
+                setPage(1);
               }}
             />
 
@@ -200,11 +212,21 @@ const LowStockAlerts = () => {
                 </div>
                 <div className="modal-body">
                   <p>
-                    <strong>Item ID:</strong> {selectedItem.itemId}
+                    <strong>Item:</strong>{" "}
+                    {selectedItem.itemNumber
+                      ? `${selectedItem.itemNumber} (${selectedItem.itemDescription || `ID ${selectedItem.itemId}`})`
+                      : `Item #${selectedItem.itemId}`}
+                  </p>
+                  <p>
+                    <strong>Current / Safety Stock:</strong>{" "}
+                    {selectedItem.currentQuantity ?? 0} /{" "}
+                    {selectedItem.safetyStock ?? 0}
                   </p>
                   <p>
                     <strong>Status:</strong>{" "}
-                    {selectedItem.resolvedAt ? "Resolved" : "Open"}
+                    {selectedItem.resolved || selectedItem.resolvedAt
+                      ? "Resolved"
+                      : "Open"}
                   </p>
                   <p>
                     <strong>Created At:</strong>{" "}

@@ -1,9 +1,20 @@
-import authService from "../Auth/auth.service";
+import authService from "../../Auth/auth.service";
 
 const formatTimestamp = (value) => {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+};
+
+const formatDateDMY = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 };
 
 const lowStockAlertColumns = (
@@ -57,9 +68,9 @@ const lowStockAlertColumns = (
     {
       name: "Created At",
       field: "createdAt",
-      maxWidth: "200px",
+      maxWidth: "160px",
       selector: (row) => (
-        <span className="name-text">{formatTimestamp(row?.createdAt)}</span>
+        <span className="name-text">{formatDateDMY(row?.createdAt)}</span>
       ),
       sortable: true,
     },
