@@ -11,6 +11,9 @@ import ServerLogs from '../../Server/ServerLogs.view';
 import Items from '../../Item/Items.view';
 import Boms from '../../Bom/Boms.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
+import LowStockAlerts from '../../Alerts/LowStockAlert/LowStockAlert.view';
+import FulfillmentIssues from '../../Alerts/FulfillmentIssue/FulfillmentIssue.view';
+
 
 const protectedRoutes = [
   {
@@ -48,6 +51,24 @@ const protectedRoutes = [
     roles: ['systemAdmin', 'admin'],
     element: WorkOrders,
   },
+       {
+    path: '/fulfillment-issues',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: FulfillmentIssues,
+  },
+         {
+    path: '/lowstock-alert',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: LowStockAlerts,
+  },
+  
+
+  
+
   {
     path: '/ai',
     exact: true,
