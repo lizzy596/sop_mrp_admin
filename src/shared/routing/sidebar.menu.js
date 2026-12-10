@@ -68,9 +68,16 @@ const sidebarMenuList = [
     icon: "balloon",
     roles: ['systemAdmin', 'admin'],
   },
-      {
-    label: "Low Stock",
-    path: "/lowstock-alert",
+  //     {
+  //   label: "Low Stock",
+  //   path: "/lowstock-alert",
+  //   icon: "ban",
+  //   roles: ['systemAdmin', 'admin'],
+  // },
+
+       {
+    label: "Orders",
+    path: "/orders",
     icon: "ban",
     roles: ['systemAdmin', 'admin'],
   }

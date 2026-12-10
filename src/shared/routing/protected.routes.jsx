@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router';
-import { DashboardLayout } from '../layouts';
+import { DashboardLayout, DefaultLayout } from '../layouts';
 import Users from '../../User/Users.view'
 import DbBackups from '../../DbBackups/DbBackups.view';
 import KnowledgeBase from '../../AI/KnowledgeBase.view';
@@ -7,6 +7,7 @@ import ChatLogs from '../../AI/ChatLogs.view';
 import DashboardMain from '../../DashboardMain.view';
 import ServerStats from '../../Server/ServerStats.view';
 import ServerErrors from '../../Server/ServerErrors.view';
+import Orders from '../../Order/Orders.view';
 import ServerLogs from '../../Server/ServerLogs.view';
 import Items from '../../Item/Items.view';
 import Boms from '../../Bom/Boms.view';
@@ -36,6 +37,13 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: Items,
+  },
+      {
+    path: '/orders',
+    exact: true,
+    layout: DefaultLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: Orders,
   },
    {
     path: '/boms',
