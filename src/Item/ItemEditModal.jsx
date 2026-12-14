@@ -4,24 +4,79 @@ import { createItemValidate } from "./item.validation";
 import itemService from "./item.service";
 import { ITEM_TYPES, DEFAULT_ITEM_TYPE } from "./item.constants";
 
+const TRACKED_BY_OPTIONS = [
+  { value: "UNTRACKED", label: "Untracked" },
+  { value: "LOT", label: "Lot" },
+  { value: "SERIAL", label: "Serial" },
+];
+
+const UNIT_OF_MEASURE_OPTIONS = [
+  "EA",
+  "PCS",
+  "SET",
+  "BOX",
+  "CASE",
+  "PACK",
+  "ROLL",
+  "KG",
+  "G",
+  "LB",
+  "OZ",
+  "L",
+  "ML",
+  "M",
+  "CM",
+  "FT",
+  "IN",
+];
+
+const DEFAULT_TRACKED_BY = "UNTRACKED";
+const DEFAULT_HAS_EXPIRY = false;
+const DEFAULT_SAFETY_STOCK = 5;
+const DEFAULT_UNIT_OF_MEASURE = "EA";
+
 const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
   const [itemNumber, setItemNumber] = useState("");
   const [itemType, setItemType] = useState(DEFAULT_ITEM_TYPE);
-  const [quantity, setQuantity] = useState("");
+  const [trackedBy, setTrackedBy] = useState(DEFAULT_TRACKED_BY);
+  const [hasExpiry, setHasExpiry] = useState(DEFAULT_HAS_EXPIRY);
+  const [safetyStock, setSafetyStock] = useState(String(DEFAULT_SAFETY_STOCK));
+  const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
   const [description, setDescription] = useState("");
 
-  // Populate form fields when editing an existing item or clear them when closed
+  const resetForm = useCallback(() => {
+    setItemNumber("");
+    setItemType(DEFAULT_ITEM_TYPE);
+    setTrackedBy(DEFAULT_TRACKED_BY);
+    setHasExpiry(DEFAULT_HAS_EXPIRY);
+    setSafetyStock(String(DEFAULT_SAFETY_STOCK));
+    setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+    setDescription("");
+    setErrors({});
+  }, []);
+
+  // Populate form fields when editing an existing item or reset when closed
   useEffect(() => {
     if (data) {
       setItemNumber(data?.itemNumber || "");
       setItemType(data?.itemType || DEFAULT_ITEM_TYPE);
-      setQuantity(data?.quantity !== undefined && data?.quantity !== null ? String(data.quantity) : "");
+      setTrackedBy(data?.trackedBy || DEFAULT_TRACKED_BY);
+      setHasExpiry(Boolean(data?.hasExpiry));
+      setSafetyStock(
+        data?.safetyStock !== undefined && data?.safetyStock !== null
+          ? String(data.safetyStock)
+          : String(DEFAULT_SAFETY_STOCK)
+      );
+      setUnitOfMeasure(data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE);
       setDescription(data?.description || "");
     } else {
       setItemNumber("");
       setItemType(DEFAULT_ITEM_TYPE);
-      setQuantity("");
+      setTrackedBy(DEFAULT_TRACKED_BY);
+      setHasExpiry(DEFAULT_HAS_EXPIRY);
+      setSafetyStock(String(DEFAULT_SAFETY_STOCK));
+      setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
       setDescription("");
     }
     setErrors({});
@@ -29,30 +84,31 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
   const closeModal = useCallback(() => {
     toggle();
-    setItemNumber("");
-    setItemType(DEFAULT_ITEM_TYPE);
-    setQuantity("");
-    setDescription("");
-    setErrors({});
-  }, [toggle]);
+    resetForm();
+  }, [toggle, resetForm]);
 
   const handleSaveItem = useCallback(async () => {
     const payload = {
       itemNumber,
       itemType,
-      quantity: quantity === "" ? "" : Number(quantity),
+      trackedBy,
+      hasExpiry,
+      safetyStock: safetyStock === "" ? "" : Number(safetyStock),
+      unitOfMeasure,
       description,
     };
 
     const [value, err] = await createItemValidate(payload);
     if (err) {
-      const message = err?.type === "number" ? "Must be a valid number" : "Field is required";
+      const message =
+        err?.type === "number" || err?.type === "min"
+          ? err?.message || "Must be a valid number"
+          : err?.message || "Field is required";
       return setErrors({ [err.path]: message });
     }
 
     try {
       let res;
-      // If data has an ID, update the existing item; otherwise, create a new one
       if (data?.id) {
         res = await itemService.updateItem(data.id, value);
       } else {
@@ -68,7 +124,18 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     } catch (error) {
       console.error(error.message);
     }
-  }, [itemNumber, itemType, quantity, description, data, handleSubmit, closeModal]);
+  }, [
+    itemNumber,
+    itemType,
+    trackedBy,
+    hasExpiry,
+    safetyStock,
+    unitOfMeasure,
+    description,
+    data,
+    handleSubmit,
+    closeModal,
+  ]);
 
   return (
     <div
@@ -106,7 +173,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
               </div>
 
               {/* Item Type Dropdown */}
-              <div className="col-md-12">
+              <div className="col-md-6">
                 <label htmlFor="itemTypeId" className="form-label">
                   Item Type <span className="text-danger">*</span>
                 </label>
@@ -130,19 +197,90 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
-              <div className="col-md-12">
+              {/* Unit of Measure Dropdown */}
+              <div className="col-md-6">
+                <label htmlFor="itemUnitOfMeasureId" className="form-label">
+                  Unit of Measure <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="itemUnitOfMeasureId"
+                  className={`form-select ${errors?.unitOfMeasure ? "is-invalid" : ""}`}
+                  value={unitOfMeasure}
+                  onChange={(e) => {
+                    setUnitOfMeasure(e.target.value);
+                    setErrors({});
+                  }}
+                >
+                  {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                    <option key={uom} value={uom}>
+                      {uom}
+                    </option>
+                  ))}
+                </select>
+                {errors?.unitOfMeasure && (
+                  <div className="invalid-feedback">{errors.unitOfMeasure}</div>
+                )}
+              </div>
+
+              {/* Tracked By Dropdown */}
+              <div className="col-md-6">
+                <label htmlFor="itemTrackedById" className="form-label">
+                  Tracked By <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="itemTrackedById"
+                  className={`form-select ${errors?.trackedBy ? "is-invalid" : ""}`}
+                  value={trackedBy}
+                  onChange={(e) => {
+                    setTrackedBy(e.target.value);
+                    setErrors({});
+                  }}
+                >
+                  {TRACKED_BY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {errors?.trackedBy && (
+                  <div className="invalid-feedback">{errors.trackedBy}</div>
+                )}
+              </div>
+
+              {/* Safety Stock Input */}
+              <div className="col-md-6">
                 <TextInput
-                  id={"itemQuantityId"}
+                  id={"itemSafetyStockId"}
                   type={"number"}
-                  label={"Quantity"}
-                  placeholder={"Enter quantity"}
-                  errors={errors?.quantity}
+                  label={"Safety Stock"}
+                  placeholder={"Enter safety stock"}
+                  errors={errors?.safetyStock}
                   required={true}
-                  value={quantity}
-                  setValue={setQuantity}
+                  value={safetyStock}
+                  setValue={setSafetyStock}
                   onFocus={() => setErrors({})}
                 />
               </div>
+
+              {/* Has Expiry Toggle */}
+              <div className="col-md-12">
+                <div className="form-check">
+                  <input
+                    id="itemHasExpiryId"
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={hasExpiry}
+                    onChange={(e) => {
+                      setHasExpiry(e.target.checked);
+                      setErrors({});
+                    }}
+                  />
+                  <label htmlFor="itemHasExpiryId" className="form-check-label">
+                    Has Expiry Date
+                  </label>
+                </div>
+              </div>
+
               <div className="col-md-12">
                 <TextInput
                   id={"itemDescriptionId"}

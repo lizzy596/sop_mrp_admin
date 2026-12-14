@@ -9,6 +9,7 @@ import ServerStats from '../../Server/ServerStats.view';
 import ServerErrors from '../../Server/ServerErrors.view';
 import ServerLogs from '../../Server/ServerLogs.view';
 import Items from '../../Item/Items.view';
+import ItemIntake from '../../ItemIntake/itemIntake.view';
 import Boms from '../../Bom/Boms.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
 import LowStockAlerts from '../../Alerts/LowStockAlert/LowStockAlert.view';
@@ -36,6 +37,13 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: Items,
+  },
+    {
+    path: '/item-intake',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: ItemIntake,
   },
    {
     path: '/boms',

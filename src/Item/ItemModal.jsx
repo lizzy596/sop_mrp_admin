@@ -1,5 +1,3 @@
-import React from "react";
-
 const ItemModal = ({ isOpen, toggle, data, title }) => {
   return (
     <div
@@ -31,19 +29,21 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                   type="text"
                   className="form-control"
                   id="inputItemNumber"
-                  placeholder={data?.itemNumber}
+                  value={data?.itemNumber ?? ""}
+                  readOnly
                   disabled
                 />
               </div>
-                <div className="col-md-6">
-                <label htmlFor="inputQuantity" className="form-label">
+              <div className="col-md-6">
+                <label htmlFor="inputItemType" className="form-label">
                   Item Type
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputQuantity"
-                  placeholder={data?.itemType}
+                  id="inputItemType"
+                  value={data?.itemType ?? ""}
+                  readOnly
                   disabled
                 />
               </div>
@@ -55,7 +55,66 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                   type="text"
                   className="form-control"
                   id="inputQuantity"
-                  placeholder={data?.quantity}
+                  value={data?.quantity ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputSafetyStock" className="form-label">
+                  Safety Stock
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputSafetyStock"
+                  value={data?.safetyStock ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputTrackedBy" className="form-label">
+                  Tracked By
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputTrackedBy"
+                  value={data?.trackedBy ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputUnitOfMeasure" className="form-label">
+                  Unit of Measure
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputUnitOfMeasure"
+                  value={data?.unitOfMeasure ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputHasExpiry" className="form-label">
+                  Has Expiry
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputHasExpiry"
+                  value={
+                    data?.hasExpiry === undefined || data?.hasExpiry === null
+                      ? ""
+                      : data.hasExpiry
+                        ? "Yes"
+                        : "No"
+                  }
+                  readOnly
                   disabled
                 />
               </div>
@@ -67,7 +126,8 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                   type="text"
                   className="form-control"
                   id="inputDescription"
-                  placeholder={data?.description || "No description provided"}
+                  value={data?.description || "No description provided"}
+                  readOnly
                   disabled
                 />
               </div>

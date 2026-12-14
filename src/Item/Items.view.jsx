@@ -1,9 +1,8 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import useEditModal from '../shared/hooks/useEditModal';
 import { DataTableCard } from '../shared/components';
 import ItemEditModal from './ItemEditModal';
 import ItemModal from './ItemModal';
-import ReplenishItem from './ReplenishItem';
 import useDataModal from '../shared/hooks/useDataModal';
 import useTableData from '../shared/hooks/useTableData';
 import itemColumns from './items.table';
@@ -31,8 +30,8 @@ const Items = () => {
       try {
         await itemService.deleteItem(id);
         refetch();
-      } catch {
-        return;
+      } catch (error) {
+        console.error('Failed to delete item:', error);
       }
     },
     [refetch]
@@ -43,8 +42,8 @@ const Items = () => {
       try {
         await itemService.updateItem(id, update);
         refetch();
-      } catch {
-        return;
+      } catch (error) {
+        console.error('Failed to update item:', error);
       }
     },
     [refetch]
@@ -53,16 +52,7 @@ const Items = () => {
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
   const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = useEditModal();
 
-  // State for ReplenishItem modal
-  const [isReplenishModalOpen, setIsReplenishModalOpen] = useState(false);
-  const [selectedReplenishItem, setSelectedReplenishItem] = useState(null);
-
-  const openReplenishModal = useCallback((row) => {
-    setSelectedReplenishItem(row);
-    setIsReplenishModalOpen(true);
-  }, []);
-
-  const handleRefreshQuery = useCallback(async () => {
+  const handleRefreshQuery = useCallback(() => {
     refetch();
   }, [refetch]);
 
@@ -91,8 +81,7 @@ const Items = () => {
                 deleteById,
                 updateItemById,
                 setSelectedEditItem,
-                setIsEditOpen,
-                openReplenishModal
+                setIsEditOpen
               )}
             />
             {(role === 'admin' || role === 'systemAdmin' || role === 'support') && (
@@ -126,13 +115,6 @@ const Items = () => {
           data={selectedEditItem}
           handleSubmit={handleRefreshQuery}
           title={selectedEditItem ? 'Edit Item' : 'Add Item'}
-        />
-
-        <ReplenishItem
-          isOpen={isReplenishModalOpen}
-          toggle={() => setIsReplenishModalOpen((prev) => !prev)}
-          itemDetails={selectedReplenishItem}
-          handleSubmit={handleRefreshQuery}
         />
       </div>
     </SearchDataProvider>

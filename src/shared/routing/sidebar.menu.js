@@ -49,6 +49,12 @@ const sidebarMenuList = [
     icon: "tags",
     roles: ['systemAdmin', 'admin'],
   },
+    {
+    label: "Item Intake",
+    path: "/item-intake",
+    icon: "bag-check",
+    roles: ['systemAdmin', 'admin'],
+  },
         {
     label: "Boms",
     path: "/boms",

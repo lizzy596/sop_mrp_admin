@@ -1,0 +1,198 @@
+import React from "react";
+
+const formatCreatedAt = (value) => {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+};
+
+const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
+  return (
+    <div
+      className={`modal fade ${isOpen ? "show" : ""}`}
+      tabIndex="-1"
+      style={{ display: isOpen ? "block" : "none" }}
+    >
+      <div className="modal-dialog modal-lg">
+        <div className="modal-content">
+          <div className="modal-header">
+            <h5 className="modal-title">
+              {title} {data?.id ? `#${data.id}` : ""}
+            </h5>
+            <button
+              type="button"
+              className="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+              onClick={toggle}
+            ></button>
+          </div>
+          <div className="modal-body">
+            <form className="row g-3" onSubmit={(e) => e.preventDefault()}>
+              <div className="col-md-6">
+                <label htmlFor="intakeItemNumber" className="form-label">
+                  Item Number
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeItemNumber"
+                  value={data?.itemNumber ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeStatus" className="form-label">
+                  Status
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeStatus"
+                  value={data?.status ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeQuantity" className="form-label">
+                  Quantity
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeQuantity"
+                  value={data?.quantity ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeUnitOfMeasure" className="form-label">
+                  Unit of Measure
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeUnitOfMeasure"
+                  value={data?.unitOfMeasure ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeLotNumber" className="form-label">
+                  Lot Number
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeLotNumber"
+                  value={data?.lotNumber || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeSerialNumber" className="form-label">
+                  Serial Number
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeSerialNumber"
+                  value={data?.serialNumber || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeExpirationDate" className="form-label">
+                  Expiration Date
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeExpirationDate"
+                  value={data?.expirationDate || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeReceivedBy" className="form-label">
+                  Received By
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeReceivedBy"
+                  value={
+                    data?.receivedBy !== undefined && data?.receivedBy !== null
+                      ? `#${data.receivedBy}`
+                      : "N/A"
+                  }
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-12">
+                <label htmlFor="intakeCreatedAt" className="form-label">
+                  Created At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeCreatedAt"
+                  value={formatCreatedAt(data?.createdAt)}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-12">
+                <label htmlFor="intakeDescription" className="form-label">
+                  Description
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeDescription"
+                  value={data?.description || "No description provided"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-12">
+                <label htmlFor="intakeNotes" className="form-label">
+                  Notes
+                </label>
+                <textarea
+                  rows="2"
+                  className="form-control"
+                  id="intakeNotes"
+                  value={data?.notes || "No notes provided"}
+                  readOnly
+                  disabled
+                />
+              </div>
+            </form>
+          </div>
+          <div className="modal-footer">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => toggle()}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ItemIntakeModal;
