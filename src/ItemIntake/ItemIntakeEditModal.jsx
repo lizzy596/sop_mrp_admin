@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { TextInput } from "../shared/components/InputComponents";
 import {
   createItemIntakeValidate,
@@ -6,8 +6,8 @@ import {
 } from "./itemIntake.validation";
 import itemIntakeService from "./itemIntake.service";
 import itemService from "../Item/item.service";
+import authService from "../Auth/auth.service";
 import {
-  UNIT_OF_MEASURE_OPTIONS,
   DEFAULT_UNIT_OF_MEASURE,
   INTAKE_STATUS_OPTIONS,
   DEFAULT_INTAKE_STATUS,
@@ -24,6 +24,9 @@ const extractItemsList = (response) => {
   const payload = response?.data ?? response;
   if (Array.isArray(payload)) {
     return payload;
+  }
+  if (Array.isArray(payload?.results)) {
+    return payload.results;
   }
   if (Array.isArray(payload?.content)) {
     return payload.content;
@@ -50,7 +53,11 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [expirationDate, setExpirationDate] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
-  const [receivedBy, setReceivedBy] = useState("");
+
+  const selectedItem = useMemo(
+    () => itemOptions.find((item) => item?.itemNumber === itemNumber) || null,
+    [itemOptions, itemNumber]
+  );
 
   const resetForm = useCallback(() => {
     setItemNumber("");
@@ -62,7 +69,6 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setExpirationDate("");
     setDescription("");
     setNotes("");
-    setReceivedBy("");
     setErrors({});
   }, []);
 
@@ -75,7 +81,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     const loadItems = async () => {
       setIsLoadingItems(true);
       try {
-        const res = await itemService.getAllItems({ page: 0, size: 1000 });
+        const res = await itemService.getAllItems({ page: 1, limit: 1000 });
         if (!active) {
           return;
         }
@@ -112,16 +118,28 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setExpirationDate(formatDateInput(data?.expirationDate));
       setDescription(data?.description || "");
       setNotes(data?.notes || "");
-      setReceivedBy(
-        data?.receivedBy !== undefined && data?.receivedBy !== null
-          ? String(data.receivedBy)
-          : ""
-      );
     } else {
       resetForm();
     }
     setErrors({});
   }, [data, isOpen, resetForm]);
+
+  useEffect(() => {
+    if (!itemNumber) {
+      if (!data?.id) {
+        setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+      }
+      return;
+    }
+
+    if (selectedItem?.unitOfMeasure) {
+      setUnitOfMeasure(selectedItem.unitOfMeasure);
+    } else if (data?.unitOfMeasure) {
+      setUnitOfMeasure(data.unitOfMeasure);
+    } else {
+      setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+    }
+  }, [itemNumber, selectedItem, data]);
 
   const closeModal = useCallback(() => {
     toggle();
@@ -129,17 +147,28 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [toggle, resetForm]);
 
   const handleSave = useCallback(async () => {
+    const currentUserId = authService.userValue?.id ?? null;
+    const resolvedReceivedBy =
+      currentUserId !== null && currentUserId !== undefined
+        ? Number(currentUserId)
+        : data?.receivedBy !== undefined && data?.receivedBy !== null
+          ? Number(data.receivedBy)
+          : null;
+
+    const effectiveUnitOfMeasure =
+      selectedItem?.unitOfMeasure || unitOfMeasure || DEFAULT_UNIT_OF_MEASURE;
+
     const payload = {
       itemNumber,
       quantity: quantity === "" ? "" : Number(quantity),
-      unitOfMeasure,
+      unitOfMeasure: effectiveUnitOfMeasure,
       status,
       lotNumber: lotNumber.trim() || null,
       serialNumber: serialNumber.trim() || null,
       expirationDate: expirationDate || null,
       description: description.trim() || null,
       notes: notes.trim() || null,
-      receivedBy: receivedBy === "" ? null : Number(receivedBy),
+      receivedBy: resolvedReceivedBy,
     };
 
     const validateFn = data?.id ? updateItemIntakeValidate : createItemIntakeValidate;
@@ -150,6 +179,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
     const formattedPayload = {
       ...value,
+      unitOfMeasure: effectiveUnitOfMeasure,
       expirationDate: value.expirationDate
         ? new Date(value.expirationDate).toISOString().slice(0, 10)
         : null,
@@ -176,13 +206,13 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     itemNumber,
     quantity,
     unitOfMeasure,
+    selectedItem,
     status,
     lotNumber,
     serialNumber,
     expirationDate,
     description,
     notes,
-    receivedBy,
     data,
     handleSubmit,
     closeModal,
@@ -288,23 +318,17 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
               <div className="col-md-6">
                 <label htmlFor="intakeUnitOfMeasureId" className="form-label">
-                  Unit of Measure <span className="text-danger">*</span>
+                  Unit of Measure
                 </label>
-                <select
+                <input
                   id="intakeUnitOfMeasureId"
-                  className={`form-select ${errors?.unitOfMeasure ? "is-invalid" : ""}`}
+                  type="text"
+                  readOnly
+                  className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
+                    errors?.unitOfMeasure ? "is-invalid" : ""
+                  }`}
                   value={unitOfMeasure}
-                  onChange={(e) => {
-                    setUnitOfMeasure(e.target.value);
-                    setErrors({});
-                  }}
-                >
-                  {UNIT_OF_MEASURE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                />
                 {errors?.unitOfMeasure && (
                   <div className="invalid-feedback">{errors.unitOfMeasure}</div>
                 )}
@@ -351,19 +375,6 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 {errors?.expirationDate && (
                   <div className="invalid-feedback">{errors.expirationDate}</div>
                 )}
-              </div>
-
-              <div className="col-md-6">
-                <TextInput
-                  id={"intakeReceivedById"}
-                  type={"number"}
-                  label={"Received By (User ID)"}
-                  placeholder={"Optional user ID"}
-                  errors={errors?.receivedBy}
-                  value={receivedBy}
-                  setValue={setReceivedBy}
-                  onFocus={() => setErrors({})}
-                />
               </div>
 
               <div className="col-md-12">

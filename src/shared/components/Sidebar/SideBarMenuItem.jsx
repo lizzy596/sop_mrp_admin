@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import SubItem from './SubItem';
 import MenuIcon from './MenuIcon';
 import { useLocation, useNavigate } from 'react-router';
@@ -9,18 +9,28 @@ const SideBarMenuItem = ({ item }) => {
   const navigate = useNavigate();
 
   const isActive = '/' + currentBase === item.path;
+  const hasSubItems = Boolean(item?.subItems?.length);
+  const [isOpen, setIsOpen] = useState(isActive);
 
-  if (!item?.subItems) {
+  useEffect(() => {
+    if (isActive) {
+      setIsOpen(true);
+    }
+  }, [isActive]);
+
+  if (!hasSubItems) {
     return (
       <li className="nav-item menu-item-li">
         <button
-          className={`nav-link align-middle px-0 ${location.pathname === item.path ? 'text-white' : 'text-secondary'
-            }`}
+          type="button"
+          className={`nav-link align-middle px-0 ${
+            location.pathname === item.path ? 'text-white' : 'text-secondary'
+          }`}
           onClick={() => navigate(item.path)}
         >
           <MenuIcon
             icon={item.icon}
-            isActive={'/' + currentBase === item.path}
+            isActive={location.pathname === item.path}
             isActiveIcon={item?.isActiveIcon}
           />
 
@@ -31,28 +41,94 @@ const SideBarMenuItem = ({ item }) => {
       </li>
     );
   }
+
   return (
-    <li>
+    <li className="nav-item menu-item-li">
       <button
-        className={`nav-link px-0 align-middle ${'/' + currentBase === item.path ? 'text-white' : 'text-secondary'
-          }`}
-        onClick={() => navigate(item.path)}
+        type="button"
+        aria-expanded={isOpen}
+        className={`nav-link px-0 align-middle ${
+          isActive ? 'text-white' : 'text-secondary'
+        }`}
+        onClick={() => setIsOpen((prev) => !prev)}
       >
-        <MenuIcon icon={item.icon} isActive={'/' + currentBase === item.path} isActiveIcon={item?.isActiveIcon} />
+        <MenuIcon
+          icon={item.icon}
+          isActive={isActive}
+          isActiveIcon={item?.isActiveIcon}
+        />
         <span className="ms-2 d-none d-sm-inline menu-item-text">
           {item.label}
         </span>
       </button>
       <ul
-        className={`collapse ${'/' + currentBase === item.path ? 'show' : ''
-          } nav flex-column ms-1`}
+        className={`collapse ${isOpen ? 'show' : ''} nav flex-column ms-1`}
       >
-        {item?.subItems?.map((subItem, index) => {
-          return <SubItem item={subItem} key={`${subItem.label}-${index}`} />;
-        })}
+        {item.subItems.map((subItem, index) => (
+          <SubItem item={subItem} key={`${subItem.label}-${index}`} />
+        ))}
       </ul>
     </li>
   );
 };
 
 export default SideBarMenuItem;
+
+// import React from 'react';
+// import SubItem from './SubItem';
+// import MenuIcon from './MenuIcon';
+// import { useLocation, useNavigate } from 'react-router';
+
+// const SideBarMenuItem = ({ item }) => {
+//   const location = useLocation();
+//   const currentBase = location.pathname.split('/')[1];
+//   const navigate = useNavigate();
+
+//   const isActive = '/' + currentBase === item.path;
+
+//   if (!item?.subItems) {
+//     return (
+//       <li className="nav-item menu-item-li">
+//         <button
+//           className={`nav-link align-middle px-0 ${location.pathname === item.path ? 'text-white' : 'text-secondary'
+//             }`}
+//           onClick={() => navigate(item.path)}
+//         >
+//           <MenuIcon
+//             icon={item.icon}
+//             isActive={'/' + currentBase === item.path}
+//             isActiveIcon={item?.isActiveIcon}
+//           />
+
+//           <span className="ms-2 d-none d-sm-inline menu-item-text">
+//             {item.label}
+//           </span>
+//         </button>
+//       </li>
+//     );
+//   }
+//   return (
+//     <li>
+//       <button
+//         className={`nav-link px-0 align-middle ${'/' + currentBase === item.path ? 'text-white' : 'text-secondary'
+//           }`}
+//         onClick={() => navigate(item.path)}
+//       >
+//         <MenuIcon icon={item.icon} isActive={'/' + currentBase === item.path} isActiveIcon={item?.isActiveIcon} />
+//         <span className="ms-2 d-none d-sm-inline menu-item-text">
+//           {item.label}
+//         </span>
+//       </button>
+//       <ul
+//         className={`collapse ${'/' + currentBase === item.path ? 'show' : ''
+//           } nav flex-column ms-1`}
+//       >
+//         {item?.subItems?.map((subItem, index) => {
+//           return <SubItem item={subItem} key={`${subItem.label}-${index}`} />;
+//         })}
+//       </ul>
+//     </li>
+//   );
+// };
+
+// export default SideBarMenuItem;
