@@ -31,9 +31,19 @@ const UNIT_OF_MEASURE_OPTIONS = [
 ];
 
 const DEFAULT_TRACKED_BY = "UNTRACKED";
-const DEFAULT_HAS_EXPIRY = false;
+const DEFAULT_HAS_EXPIRY = null;
 const DEFAULT_SAFETY_STOCK = 5;
 const DEFAULT_UNIT_OF_MEASURE = "EA";
+
+const toHasExpiryChoice = (value) => {
+  if (value === true || value === "YES") {
+    return "YES";
+  }
+  if (value === false || value === "NO") {
+    return "NO";
+  }
+  return "";
+};
 
 const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
@@ -62,7 +72,11 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setItemNumber(data?.itemNumber || "");
       setItemType(data?.itemType || DEFAULT_ITEM_TYPE);
       setTrackedBy(data?.trackedBy || DEFAULT_TRACKED_BY);
-      setHasExpiry(Boolean(data?.hasExpiry));
+      setHasExpiry(
+        data?.hasExpiry !== undefined && data?.hasExpiry !== null
+          ? Boolean(data.hasExpiry)
+          : DEFAULT_HAS_EXPIRY
+      );
       setSafetyStock(
         data?.safetyStock !== undefined && data?.safetyStock !== null
           ? String(data.safetyStock)
@@ -71,16 +85,10 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setUnitOfMeasure(data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE);
       setDescription(data?.description || "");
     } else {
-      setItemNumber("");
-      setItemType(DEFAULT_ITEM_TYPE);
-      setTrackedBy(DEFAULT_TRACKED_BY);
-      setHasExpiry(DEFAULT_HAS_EXPIRY);
-      setSafetyStock(String(DEFAULT_SAFETY_STOCK));
-      setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
-      setDescription("");
+      resetForm();
     }
     setErrors({});
-  }, [data, isOpen]);
+  }, [data, isOpen, resetForm]);
 
   const closeModal = useCallback(() => {
     toggle();
@@ -88,6 +96,12 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [toggle, resetForm]);
 
   const handleSaveItem = useCallback(async () => {
+    if (hasExpiry === null || hasExpiry === undefined) {
+      return setErrors({
+        hasExpiry: "Please select Yes or No for Has Expiry Date",
+      });
+    }
+
     const payload = {
       itemNumber,
       itemType,
@@ -136,6 +150,8 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     handleSubmit,
     closeModal,
   ]);
+
+  const selectedExpiryChoice = toHasExpiryChoice(hasExpiry);
 
   return (
     <div
@@ -262,23 +278,48 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 />
               </div>
 
-              {/* Has Expiry Toggle */}
+              {/* Has Expiry Yes/No Selection */}
               <div className="col-md-12">
-                <div className="form-check">
-                  <input
-                    id="itemHasExpiryId"
-                    type="checkbox"
-                    className="form-check-input"
-                    checked={hasExpiry}
-                    onChange={(e) => {
-                      setHasExpiry(e.target.checked);
-                      setErrors({});
-                    }}
-                  />
-                  <label htmlFor="itemHasExpiryId" className="form-check-label">
-                    Has Expiry Date
-                  </label>
+                <span className="form-label d-block">
+                  Has Expiry Date <span className="text-danger">*</span>
+                </span>
+                <div className="d-flex gap-4">
+                  <div className="form-check">
+                    <input
+                      id="itemHasExpiryYesId"
+                      name="itemHasExpiry"
+                      type="radio"
+                      className={`form-check-input ${errors?.hasExpiry ? "is-invalid" : ""}`}
+                      checked={selectedExpiryChoice === "YES"}
+                      onChange={() => {
+                        setHasExpiry(true);
+                        setErrors({});
+                      }}
+                    />
+                    <label htmlFor="itemHasExpiryYesId" className="form-check-label">
+                      Yes
+                    </label>
+                  </div>
+                  <div className="form-check">
+                    <input
+                      id="itemHasExpiryNoId"
+                      name="itemHasExpiry"
+                      type="radio"
+                      className={`form-check-input ${errors?.hasExpiry ? "is-invalid" : ""}`}
+                      checked={selectedExpiryChoice === "NO"}
+                      onChange={() => {
+                        setHasExpiry(false);
+                        setErrors({});
+                      }}
+                    />
+                    <label htmlFor="itemHasExpiryNoId" className="form-check-label">
+                      No
+                    </label>
+                  </div>
                 </div>
+                {errors?.hasExpiry && (
+                  <div className="invalid-feedback d-block">{errors.hasExpiry}</div>
+                )}
               </div>
 
               <div className="col-md-12">

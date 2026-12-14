@@ -46,13 +46,13 @@ const itemColumns = (
       selector: (row) => <span className="name-text">{row?.trackedBy ?? 'UNTRACKED'}</span>,
       sortable: true,
     },
-    {
-      name: 'Safety Stock',
-      field: 'safetyStock',
-      width: '125px',
-      selector: (row) => <span className="name-text">{row?.safetyStock ?? 5}</span>,
-      sortable: true,
-    },
+    // {
+    //   name: 'Safety Stock',
+    //   field: 'safetyStock',
+    //   width: '125px',
+    //   selector: (row) => <span className="name-text">{row?.safetyStock ?? 5}</span>,
+    //   sortable: true,
+    // },
     {
       name: 'Expiry',
       field: 'hasExpiry',

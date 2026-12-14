@@ -27,7 +27,9 @@ const createItemSchema = object({
   itemNumber: string().trim().required(),
   itemType: string().oneOf(ITEM_TYPES).required().default("BASE"),
   trackedBy: string().oneOf(TRACKED_BY_VALUES).required().default("UNTRACKED"),
-  hasExpiry: boolean().required().default(false),
+  hasExpiry: boolean()
+    .nullable()
+    .required("Please select Yes or No"),
   safetyStock: number()
     .transform((value, originalValue) => (originalValue === "" ? undefined : value))
     .integer()

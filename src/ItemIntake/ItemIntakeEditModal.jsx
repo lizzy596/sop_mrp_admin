@@ -40,6 +40,60 @@ const extractItemsList = (response) => {
   return [];
 };
 
+const resolveItemRules = (item, fallbackData) => {
+  if (!item) {
+    return {
+      unitOfMeasure: fallbackData?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE,
+      requiresExpiry: false,
+      expiryDisabled: false,
+      requiresLot: false,
+      lotDisabled: false,
+      requiresSerial: false,
+      serialDisabled: false,
+    };
+  }
+
+  const hasExpiryFlag =
+    item?.hasExpiry ??
+    item?.hasExpirationDate ??
+    item?.requiresExpiry ??
+    item?.trackExpiry ??
+    false;
+  const requiresExpiry = Boolean(hasExpiryFlag);
+
+  const rawTrackedBy = String(
+    item?.trackedBy ?? item?.trackingType ?? item?.trackBy ?? ""
+  ).toUpperCase();
+
+  let requiresLot = Boolean(item?.requiresLot ?? item?.trackLot ?? false);
+  let requiresSerial = Boolean(item?.requiresSerial ?? item?.trackSerial ?? false);
+
+  if (rawTrackedBy === "LOT") {
+    requiresLot = true;
+    requiresSerial = false;
+  } else if (rawTrackedBy === "SERIAL") {
+    requiresSerial = true;
+    requiresLot = false;
+  } else if (rawTrackedBy === "BOTH" || rawTrackedBy === "LOT_AND_SERIAL") {
+    requiresLot = true;
+    requiresSerial = true;
+  } else if (rawTrackedBy === "NONE") {
+    requiresLot = false;
+    requiresSerial = false;
+  }
+
+  return {
+    unitOfMeasure:
+      item?.unitOfMeasure || fallbackData?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE,
+    requiresExpiry,
+    expiryDisabled: !requiresExpiry,
+    requiresLot,
+    lotDisabled: !requiresLot,
+    requiresSerial,
+    serialDisabled: !requiresSerial,
+  };
+};
+
 const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
   const [itemOptions, setItemOptions] = useState([]);
@@ -57,6 +111,11 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const selectedItem = useMemo(
     () => itemOptions.find((item) => item?.itemNumber === itemNumber) || null,
     [itemOptions, itemNumber]
+  );
+
+  const fieldRules = useMemo(
+    () => resolveItemRules(selectedItem, data),
+    [selectedItem, data]
   );
 
   const resetForm = useCallback(() => {
@@ -125,21 +184,22 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [data, isOpen, resetForm]);
 
   useEffect(() => {
-    if (!itemNumber) {
-      if (!data?.id) {
-        setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
-      }
+    setUnitOfMeasure(fieldRules.unitOfMeasure);
+
+    if (!selectedItem) {
       return;
     }
 
-    if (selectedItem?.unitOfMeasure) {
-      setUnitOfMeasure(selectedItem.unitOfMeasure);
-    } else if (data?.unitOfMeasure) {
-      setUnitOfMeasure(data.unitOfMeasure);
-    } else {
-      setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+    if (fieldRules.expiryDisabled) {
+      setExpirationDate("");
     }
-  }, [itemNumber, selectedItem, data]);
+    if (fieldRules.lotDisabled) {
+      setLotNumber("");
+    }
+    if (fieldRules.serialDisabled) {
+      setSerialNumber("");
+    }
+  }, [selectedItem, fieldRules]);
 
   const closeModal = useCallback(() => {
     toggle();
@@ -147,6 +207,25 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [toggle, resetForm]);
 
   const handleSave = useCallback(async () => {
+    const fieldErrors = {};
+
+    if (!itemNumber) {
+      fieldErrors.itemNumber = "Item number is required";
+    }
+    if (fieldRules.requiresExpiry && !expirationDate) {
+      fieldErrors.expirationDate = "Expiration date is required for this item";
+    }
+    if (fieldRules.requiresLot && !lotNumber.trim()) {
+      fieldErrors.lotNumber = "Lot number is required for this item";
+    }
+    if (fieldRules.requiresSerial && !serialNumber.trim()) {
+      fieldErrors.serialNumber = "Serial number is required for this item";
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      return setErrors(fieldErrors);
+    }
+
     const currentUserId = authService.userValue?.id ?? null;
     const resolvedReceivedBy =
       currentUserId !== null && currentUserId !== undefined
@@ -155,17 +234,23 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           ? Number(data.receivedBy)
           : null;
 
-    const effectiveUnitOfMeasure =
-      selectedItem?.unitOfMeasure || unitOfMeasure || DEFAULT_UNIT_OF_MEASURE;
+    const effectiveUnitOfMeasure = fieldRules.unitOfMeasure;
+    const effectiveLotNumber = fieldRules.lotDisabled ? null : lotNumber.trim() || null;
+    const effectiveSerialNumber = fieldRules.serialDisabled
+      ? null
+      : serialNumber.trim() || null;
+    const effectiveExpirationDate = fieldRules.expiryDisabled
+      ? null
+      : expirationDate || null;
 
     const payload = {
       itemNumber,
       quantity: quantity === "" ? "" : Number(quantity),
       unitOfMeasure: effectiveUnitOfMeasure,
       status,
-      lotNumber: lotNumber.trim() || null,
-      serialNumber: serialNumber.trim() || null,
-      expirationDate: expirationDate || null,
+      lotNumber: effectiveLotNumber,
+      serialNumber: effectiveSerialNumber,
+      expirationDate: effectiveExpirationDate,
       description: description.trim() || null,
       notes: notes.trim() || null,
       receivedBy: resolvedReceivedBy,
@@ -180,6 +265,8 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     const formattedPayload = {
       ...value,
       unitOfMeasure: effectiveUnitOfMeasure,
+      lotNumber: effectiveLotNumber,
+      serialNumber: effectiveSerialNumber,
       expirationDate: value.expirationDate
         ? new Date(value.expirationDate).toISOString().slice(0, 10)
         : null,
@@ -205,8 +292,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [
     itemNumber,
     quantity,
-    unitOfMeasure,
-    selectedItem,
+    fieldRules,
     status,
     lotNumber,
     serialNumber,
@@ -324,6 +410,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   id="intakeUnitOfMeasureId"
                   type="text"
                   readOnly
+                  disabled
                   className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
                     errors?.unitOfMeasure ? "is-invalid" : ""
                   }`}
@@ -337,9 +424,17 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
               <div className="col-md-6">
                 <TextInput
                   id={"intakeLotNumberId"}
-                  label={"Lot Number"}
-                  placeholder={"Enter lot number"}
+                  label={
+                    fieldRules.requiresLot ? "Lot Number *" : "Lot Number"
+                  }
+                  placeholder={
+                    fieldRules.lotDisabled
+                      ? "Not tracked for this item"
+                      : "Enter lot number"
+                  }
                   errors={errors?.lotNumber}
+                  required={fieldRules.requiresLot}
+                  disabled={fieldRules.lotDisabled}
                   value={lotNumber}
                   setValue={setLotNumber}
                   onFocus={() => setErrors({})}
@@ -349,9 +444,19 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
               <div className="col-md-6">
                 <TextInput
                   id={"intakeSerialNumberId"}
-                  label={"Serial Number"}
-                  placeholder={"Enter serial number"}
+                  label={
+                    fieldRules.requiresSerial
+                      ? "Serial Number *"
+                      : "Serial Number"
+                  }
+                  placeholder={
+                    fieldRules.serialDisabled
+                      ? "Not tracked for this item"
+                      : "Enter serial number"
+                  }
                   errors={errors?.serialNumber}
+                  required={fieldRules.requiresSerial}
+                  disabled={fieldRules.serialDisabled}
                   value={serialNumber}
                   setValue={setSerialNumber}
                   onFocus={() => setErrors({})}
@@ -360,12 +465,19 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
               <div className="col-md-6">
                 <label htmlFor="intakeExpirationDateId" className="form-label">
-                  Expiration Date
+                  Expiration Date{" "}
+                  {fieldRules.requiresExpiry && (
+                    <span className="text-danger">*</span>
+                  )}
                 </label>
                 <input
                   id="intakeExpirationDateId"
                   type="date"
-                  className={`form-control ${errors?.expirationDate ? "is-invalid" : ""}`}
+                  disabled={fieldRules.expiryDisabled}
+                  required={fieldRules.requiresExpiry}
+                  className={`form-control ${
+                    fieldRules.expiryDisabled ? "bg-light" : ""
+                  } ${errors?.expirationDate ? "is-invalid" : ""}`}
                   value={expirationDate}
                   onChange={(e) => {
                     setExpirationDate(e.target.value);
