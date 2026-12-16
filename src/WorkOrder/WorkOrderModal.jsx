@@ -17,7 +17,20 @@ const formatDueDate = (value) => {
   const day = pad2(date.getUTCDate());
   const month = pad2(date.getUTCMonth() + 1);
   const year = String(date.getUTCFullYear()).slice(-2);
-  return `${day}-${month}-${year}`;
+  return `${month}-${day}-${year}`;
+};
+
+const formatDateTime = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString([], {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 };
 
 const formatQuantity = (value) => {
@@ -25,7 +38,12 @@ const formatQuantity = (value) => {
   return value;
 };
 
-const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) => {
+const WorkOrderModal = ({
+  isOpen,
+  toggle,
+  data,
+  title = "Work Order Details",
+}) => {
   const [showMaterials, setShowMaterials] = useState(false);
 
   useEffect(() => {
@@ -78,14 +96,11 @@ const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) 
               </div>
 
               <div className="col-md-4">
-                <label className="form-label fw-semibold">Target Item</label>
+                <label className="form-label fw-semibold">Type</label>
                 <input
                   type="text"
                   className="form-control"
-                  value={
-                    workOrder?.targetItemNumber ??
-                    (workOrder?.targetItemId != null ? `Item #${workOrder.targetItemId}` : "—")
-                  }
+                  value={workOrder?.workOrderType ?? "BUILD"}
                   disabled
                   readOnly
                 />
@@ -103,11 +118,97 @@ const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) 
               </div>
 
               <div className="col-md-4">
-                <label className="form-label fw-semibold">Quantity</label>
+                <label className="form-label fw-semibold">Priority</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={workOrder?.priority ?? "NORMAL"}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Target Item</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={
+                    workOrder?.targetItemNumber ??
+                    (workOrder?.targetItemId != null
+                      ? `Item #${workOrder.targetItemId}`
+                      : "—")
+                  }
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Lot Number</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={workOrder?.lotNumber || "—"}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Target Quantity</label>
                 <input
                   type="text"
                   className="form-control"
                   value={formatQuantity(workOrder?.quantity)}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Completed Qty</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={formatQuantity(workOrder?.completedQuantity ?? 0)}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Scrap Qty</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={formatQuantity(workOrder?.scrapQuantity ?? 0)}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Assigned To</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={workOrder?.assignedToEmail ?? "Unassigned"}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Parent WO ID</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={
+                    workOrder?.parentWorkOrderId != null
+                      ? `#${workOrder.parentWorkOrderId}`
+                      : "—"
+                  }
                   disabled
                   readOnly
                 />
@@ -125,30 +226,76 @@ const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) 
               </div>
 
               <div className="col-md-4">
-                <label className="form-label fw-semibold">Assigned To</label>
+                <label className="form-label fw-semibold">Started At</label>
                 <input
                   type="text"
                   className="form-control"
-                  value={workOrder?.assignedToEmail ?? "Unassigned"}
+                  value={formatDateTime(workOrder?.startedAt)}
                   disabled
                   readOnly
                 />
               </div>
 
-             {workOrder?.notes?.trim()?.length > 0 &&  <div className="col-12">
-                <label className="form-label fw-semibold">Notes</label>
-                <textarea
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Completed At</label>
+                <input
+                  type="text"
                   className="form-control"
-                  rows="3"
-                  value={
-                    workOrder?.notes && workOrder.notes.trim().length > 0
-                      ? workOrder.notes
-                      : "No notes available"
-                  }
+                  value={formatDateTime(workOrder?.completedAt)}
                   disabled
                   readOnly
                 />
-              </div>}
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Cancelled At</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={formatDateTime(workOrder?.cancelledAt)}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              {workOrder?.cancelledByEmail && (
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Cancelled By</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={workOrder.cancelledByEmail}
+                    disabled
+                    readOnly
+                  />
+                </div>
+              )}
+
+              {workOrder?.statusReason?.trim()?.length > 0 && (
+                <div className="col-12">
+                  <label className="form-label fw-semibold">Status Reason</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={workOrder.statusReason}
+                    disabled
+                    readOnly
+                  />
+                </div>
+              )}
+
+              {workOrder?.notes?.trim()?.length > 0 && (
+                <div className="col-12">
+                  <label className="form-label fw-semibold">Notes</label>
+                  <textarea
+                    className="form-control"
+                    rows="3"
+                    value={workOrder.notes}
+                    disabled
+                    readOnly
+                  />
+                </div>
+              )}
             </div>
 
             <div className="d-flex align-items-center justify-content-between mt-4 mb-3">
@@ -170,19 +317,25 @@ const WorkOrderModal = ({ isOpen, toggle, data, title = "Work Order Details" }) 
                       <thead className="table-light">
                         <tr>
                           <th>Component Item</th>
+                          <th>UOM</th>
                           <th>Qty Needed</th>
                           <th>Qty Used</th>
                         </tr>
                       </thead>
                       <tbody>
                         {reconciliations.map((rec, index) => (
-                          <tr key={rec?.id ?? `${rec?.componentItemId ?? "comp"}-${index}`}>
+                          <tr
+                            key={
+                              rec?.id ?? `${rec?.componentItemId ?? "comp"}-${index}`
+                            }
+                          >
                             <td>
                               {rec?.componentItemNumber ??
                                 (rec?.componentItemId != null
                                   ? `Item #${rec.componentItemId}`
                                   : "—")}
                             </td>
+                            <td>{rec?.componentUom ?? "EA"}</td>
                             <td>{formatQuantity(rec?.expectedQuantity)}</td>
                             <td>
                               {rec?.actualQuantityUsed !== null &&

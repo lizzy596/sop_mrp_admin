@@ -6,16 +6,21 @@ const SubItem = ({ item }) => {
   const location = useLocation();
   const isActive = location.pathname === item.path;
   const defaultIsActiveIcon = `${item?.icon}-fill`;
+
   return (
     <li className="w-100">
       <button
-        className={`nav-link px-0  ${location.pathname === item.path ? 'text-white' : 'text-primary'
-          }`}
+        type="button"
+        className={`nav-link px-0 ${
+          isActive ? 'text-white' : 'text-primary'
+        }`}
         onClick={() => navigate(item.path)}
       >
         {isActive ? (
           <i
-            className={`fs-4 text-primary bi-${!item?.isActiveIcon ? defaultIsActiveIcon : item.isActiveIcon}`}
+            className={`fs-4 text-primary bi-${
+              !item?.isActiveIcon ? defaultIsActiveIcon : item.isActiveIcon
+            }`}
           />
         ) : (
           <i className={`fs-4 text-primary bi-${item.icon}`} />

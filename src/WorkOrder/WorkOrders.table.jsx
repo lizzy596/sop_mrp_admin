@@ -9,6 +9,13 @@ const STATUS_BADGE_CLASS = {
   CANCELLED: "bg-danger",
 };
 
+const PRIORITY_BADGE_CLASS = {
+  LOW: "bg-light text-dark border",
+  NORMAL: "bg-secondary",
+  HIGH: "bg-warning text-dark",
+  URGENT: "bg-danger",
+};
+
 const pad2 = (num) => String(num).padStart(2, "0");
 
 const formatDueDate = (value) => {
@@ -28,19 +35,6 @@ const formatDueDate = (value) => {
   const month = pad2(date.getUTCMonth() + 1);
   const year = String(date.getUTCFullYear()).slice(-2);
   return `${month}-${day}-${year}`;
-};
-
-const formatDateTime = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString([], {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 };
 
 const workOrderColumns = (
@@ -65,14 +59,24 @@ const workOrderColumns = (
       sortable: true,
     },
     {
+      name: "Type",
+      field: "workOrderType",
+      maxWidth: "115px",
+      selector: (row) => (
+        <span className="badge bg-light text-dark border">
+          {row?.workOrderType ?? "BUILD"}
+        </span>
+      ),
+      sortable: true,
+    },
+    {
       name: "Target Item",
       field: "targetItemNumber",
-      maxWidth: "190px",
+      maxWidth: "175px",
       selector: (row) => (
         <span className="name-text">
           {row?.targetItemNumber ||
-            row?.targetItemNumber ||
-            (row?.targetItemNumber != null ? `Item #${row.targetItemNumber}` : "—")}
+            (row?.targetItemId != null ? `Item #${row.targetItemId}` : "—")}
         </span>
       ),
       sortable: true,
@@ -80,7 +84,7 @@ const workOrderColumns = (
     {
       name: "Status",
       field: "status",
-      maxWidth: "145px",
+      maxWidth: "135px",
       selector: (row) => {
         const status = row?.status ?? "PLANNED";
         const badgeClass = STATUS_BADGE_CLASS[status] || "bg-secondary";
@@ -89,22 +93,40 @@ const workOrderColumns = (
       sortable: true,
     },
     {
+      name: "Priority",
+      field: "priority",
+      maxWidth: "110px",
+      selector: (row) => {
+        const priority = row?.priority ?? "NORMAL";
+        const badgeClass = PRIORITY_BADGE_CLASS[priority] || "bg-secondary";
+        return <span className={`badge ${badgeClass}`}>{priority}</span>;
+      },
+      sortable: true,
+    },
+    {
       name: "QTY",
       field: "quantity",
-      maxWidth: "40px",
-      selector: (row) => (
-        <span className="name-text">{row?.quantity ?? 0}</span>
-      ),
+      maxWidth: "85px",
+      selector: (row) => {
+        const done = row?.completedQuantity ?? 0;
+        const total = row?.quantity ?? 0;
+        return (
+          <span className="name-text">
+            {done > 0 ? `${done}/${total}` : total}
+          </span>
+        );
+      },
       sortable: true,
     },
     {
       name: "Assigned To",
       field: "assignedTo",
-      maxWidth: "150px",
+      maxWidth: "160px",
       selector: (row) => (
         <span className="name-text">
           {row?.assignedToName ||
-            (row?.assignedTo != null ? `${row.assignedToEmail}` : "Unassigned")}
+            row?.assignedToEmail ||
+            (row?.assignedTo != null ? `User #${row.assignedTo}` : "Unassigned")}
         </span>
       ),
       sortable: true,
@@ -112,7 +134,7 @@ const workOrderColumns = (
     {
       name: "Due By",
       field: "dueBy",
-      maxWidth: "130px",
+      maxWidth: "120px",
       selector: (row) => (
         <span className="name-text">{formatDueDate(row?.dueBy)}</span>
       ),
@@ -162,22 +184,24 @@ const workOrderColumns = (
               </button>
             )}
 
-            {(row?.bomType === "COMPONENT" || row?.bomType === "FINAL") && (
-              <button
-                type="button"
-                className="btn btn-outline-success btn-sm"
-                title="Create sub-order / action"
-                onClick={() => {
-                  if (updateWorkOrderById) {
-                    updateWorkOrderById(row.id);
-                  }
-                  editWorkOrderDetails(row.id);
-                  setIsEditOpen(true);
-                }}
-              >
-                <i className="bi bi-plus-square"></i>
-              </button>
-            )}
+            {canEdit &&
+              (row?.bomType === "COMPONENT" || row?.bomType === "FINAL") && (
+                <button
+                  type="button"
+                  className="btn btn-outline-success btn-sm"
+                  title="Link rework / sub-order"
+                  onClick={() => {
+                    if (updateWorkOrderById) {
+                      updateWorkOrderById(row.id, {
+                        workOrderType: "REWORK",
+                        parentWorkOrderId: row.id,
+                      });
+                    }
+                  }}
+                >
+                  <i className="bi bi-plus-square"></i>
+                </button>
+              )}
           </div>
         );
       },

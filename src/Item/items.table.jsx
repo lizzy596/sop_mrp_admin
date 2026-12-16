@@ -8,20 +8,20 @@ const itemColumns = (
   setIsEditOpen,
   openAddModal
 ) => {
-  const { role } = authService.userValue;
+  const role = authService.userValue?.role;
 
   return [
     {
       name: 'Item Number',
       field: 'itemNumber',
-      width: '130px',
+      width: '160px',
       selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
       sortable: true,
     },
     {
       name: 'Item Type',
       field: 'itemType',
-      width: '130px',
+      width: '100px',
       selector: (row) => <span className="name-text">{row?.itemType}</span>,
       sortable: true,
     },
@@ -70,57 +70,58 @@ const itemColumns = (
       sortable: true,
     },
     {
+      name: 'Actions',
       field: 'id',
-      selector: (row) => {
-        return (
-          <div className="btn-group" role="group" aria-label="Action Buttons">
-            {/* View Button */}
+      minWidth: '150px',
+      width: '150px',
+      selector: (row) => (
+        <div className="btn-group btn-group-sm flex-nowrap" role="group" aria-label="Action Buttons">
+          {/* View Button */}
+          <button
+            type="button"
+            className="btn btn-outline-primary"
+            onClick={() => setView(row)}
+          >
+            <i className="bi bi-eye"></i>
+          </button>
+
+          {/* Delete Button */}
+          {(role === 'systemAdmin' || row?.role !== 'admin') && (
             <button
               type="button"
-              className="btn btn-outline-primary"
-              onClick={() => setView(row)}
+              className="btn btn-outline-danger"
+              onClick={() => deleteById(row.id)}
             >
-              <i className="bi bi-eye"></i>
+              <i className="bi bi-trash"></i>
             </button>
+          )}
 
-            {/* Delete Button */}
-            {(role === 'systemAdmin' || row?.role !== 'admin') && (
-              <button
-                type="button"
-                className="btn btn-outline-danger"
-                onClick={() => deleteById(row.id)}
-              >
-                <i className="bi bi-trash"></i>
-              </button>
-            )}
+          {/* Edit Button */}
+          {(role === 'systemAdmin' || role === 'admin' || role === 'support') && (
+            <button
+              type="button"
+              className="btn btn-outline-warning"
+              onClick={() => {
+                setSelectedEditItem(row);
+                setIsEditOpen(true);
+              }}
+            >
+              <i className="bi bi-pencil-square"></i>
+            </button>
+          )}
 
-            {/* Edit Button */}
-            {(role === 'systemAdmin' || role === 'admin' || role === 'support') && (
-              <button
-                type="button"
-                className="btn btn-outline-warning"
-                onClick={() => {
-                  setSelectedEditItem(row);
-                  setIsEditOpen(true);
-                }}
-              >
-                <i className="bi bi-pencil-square"></i>
-              </button>
-            )}
-
-            {/* Optional Add to BOM Button */}
-            {typeof openAddModal === 'function' && (
-              <button
-                type="button"
-                className="btn btn-outline-success"
-                onClick={() => openAddModal(row)}
-              >
-                <i className="bi bi-plus-square"></i>
-              </button>
-            )}
-          </div>
-        );
-      },
+          {/* Optional Add to BOM Button */}
+          {typeof openAddModal === 'function' && (
+            <button
+              type="button"
+              className="btn btn-outline-success"
+              onClick={() => openAddModal(row)}
+            >
+              <i className="bi bi-plus-square"></i>
+            </button>
+          )}
+        </div>
+      ),
     },
   ];
 };

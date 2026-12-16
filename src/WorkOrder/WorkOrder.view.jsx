@@ -1,24 +1,23 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import useEditModal from '../shared/hooks/useEditModal';
-import useCreateModal from '../shared/hooks/useCreateModal';
-import { DataTableCard } from '../shared/components';
-import WorkOrderEditModal from './WorkOrderEditModal';
-import WorkOrderModal from './WorkOrderModal';
-import useDataModal from '../shared/hooks/useDataModal';
-import useTableData from '../shared/hooks/useTableData';
-import workOrderColumns from './WorkOrders.table';
-import { SearchDataProvider } from '../shared/context/search-context';
-import authService from '../Auth/auth.service';
-import workOrderService from './workOrder.service';
-import userService from '../User/user.service';
-import itemService from '../Item/item.service';
-import CreateWorkOrderModal from './CreateWorkOrderModal';
-import EditWorkOrderModal from './EditWorkOrderModal';
+import React, { useCallback, useEffect, useState } from "react";
+import useEditModal from "../shared/hooks/useEditModal";
+import useCreateModal from "../shared/hooks/useCreateModal";
+import { DataTableCard } from "../shared/components";
+import WorkOrderModal from "./WorkOrderModal";
+import useDataModal from "../shared/hooks/useDataModal";
+import useTableData from "../shared/hooks/useTableData";
+import workOrderColumns from "./WorkOrders.table";
+import { SearchDataProvider } from "../shared/context/search-context";
+import authService from "../Auth/auth.service";
+import workOrderService from "./workOrder.service";
+import userService from "../User/user.service";
+import itemService from "../Item/item.service";
+import CreateWorkOrderModal from "./CreateWorkOrderModal";
+import EditWorkOrderModal from "./EditWorkOrderModal";
 
-const ALLOWED_ITEM_TYPES = new Set(['FINAL', 'COMPONENT']);
+const ALLOWED_ITEM_TYPES = new Set(["FINAL", "COMPONENT"]);
 
 const WorkOrders = () => {
-  const { role } = authService.userValue;
+  const role = authService.userValue?.role;
   const {
     data,
     page,
@@ -31,10 +30,11 @@ const WorkOrders = () => {
     search,
     setSearch,
     refetch,
-  } = useTableData('workOrders', workOrderService.getAllWorkOrders);
+  } = useTableData("workOrders", workOrderService.getAllWorkOrders);
 
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
-  const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = useEditModal();
+  const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } =
+    useEditModal();
   const { isCreateOpen, setIsCreateOpen } = useCreateModal();
 
   const [dropdownItems, setDropdownItems] = useState([]);
@@ -57,7 +57,7 @@ const WorkOrders = () => {
           ? rawItems
               .filter((item) =>
                 ALLOWED_ITEM_TYPES.has(
-                  String(item?.type ?? item?.itemType ?? '').toUpperCase()
+                  String(item?.type ?? item?.itemType ?? "").toUpperCase()
                 )
               )
               .map((item) => ({
@@ -80,7 +80,7 @@ const WorkOrders = () => {
         setDropdownItems(filteredItems);
         setDropdownUsers(mappedUsers);
       } catch (err) {
-        console.error('Failed to load work order dropdown options:', err);
+        console.error("Failed to load work order dropdown options:", err);
       }
     };
 
@@ -96,27 +96,25 @@ const WorkOrders = () => {
       try {
         const res = await workOrderService.getWorkOrderDetails(id);
         setSelectedItem(res.data);
-        refetch();
+        setIsOpen(true);
       } catch {
         return;
       }
     },
-    [refetch, setSelectedItem]
+    [setIsOpen, setSelectedItem]
   );
-
- 
 
   const editWorkOrderDetails = useCallback(
     async (id) => {
       try {
         const res = await workOrderService.getWorkOrderDetails(id);
         setSelectedEditItem(res.data);
-        refetch();
+        setIsEditOpen(true);
       } catch {
         return;
       }
     },
-    [refetch, setSelectedEditItem]
+    [setIsEditOpen, setSelectedEditItem]
   );
 
   const deleteById = useCallback(
@@ -133,9 +131,9 @@ const WorkOrders = () => {
 
   const updateWorkOrderById = useCallback(
     async (id, update) => {
+      if (!update) return;
       try {
         await workOrderService.updateWorkOrder(id, update);
-        console.log('updating work order', update)
         refetch();
       } catch {
         return;
@@ -153,10 +151,6 @@ const WorkOrders = () => {
     [refetch]
   );
 
-  const handleRefreshQuery = async () => {
-    refetch();
-  };
-
   return (
     <SearchDataProvider
       value={{
@@ -167,6 +161,7 @@ const WorkOrders = () => {
         setPage,
         isLoading,
         setSortBy,
+        sortBy,
         search,
         setSearch,
         isSearch: true,
@@ -176,17 +171,18 @@ const WorkOrders = () => {
         <div className="row">
           <div className="col-11">
             <DataTableCard
-              title={'Work Orders'}
+              title={"Work Orders"}
               columns={workOrderColumns(
                 getWorkOrderDetails,
                 deleteById,
                 updateWorkOrderById,
                 editWorkOrderDetails,
-                setIsEditOpen,
-                setIsCreateOpen
+                setIsEditOpen
               )}
             />
-            {(role === 'admin' || role === 'systemAdmin' || role === 'support') && (
+            {(role === "admin" ||
+              role === "systemAdmin" ||
+              role === "support") && (
               <div className="row mt-4">
                 <div className="col">
                   <button
@@ -208,14 +204,15 @@ const WorkOrders = () => {
           isOpen={isOpen}
           toggle={() => setIsOpen((prev) => !prev)}
           data={selectedItem}
-          title={'WorkOrder'}
+          title={"WorkOrder"}
         />
 
         <EditWorkOrderModal
-         isOpen={isEditOpen}
+          isOpen={isEditOpen}
           toggle={() => setIsEditOpen((prev) => !prev)}
           data={selectedEditItem}
           users={dropdownUsers}
+          handleSubmit={refetch}
           onSubmit={updateWorkOrderById}
           title="Edit WorkOrder"
         />
@@ -226,7 +223,7 @@ const WorkOrders = () => {
           items={dropdownItems}
           users={dropdownUsers}
           onSubmit={handleCreateWorkOrder}
-          title={'Add WorkOrder'}
+          title={"Add WorkOrder"}
         />
       </div>
     </SearchDataProvider>

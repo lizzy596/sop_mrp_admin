@@ -67,7 +67,7 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       try {
         const res = await itemService.getAllItems({
           page: 1,
-          size: 1000,
+          limit: 1000,
           itemType: "COMPONENT,FINAL",
           sortBy: "itemNumber",
           sortDir: "asc",
@@ -105,7 +105,7 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         initialId !== "" && initialId !== null ? String(initialId) : ""
       );
       setParentItemNumber(
-        data?.bom?.itemNumber || data?.bom?.productNumber || ""
+        data?.bom?.itemNumber || data?.bom?.productNumber || data?.itemNumber || ""
       );
       setComponents(
         data?.items?.map((item, index) => ({
@@ -129,7 +129,9 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     }
   }, [data, isOpen]);
 
-  const isEditingExistingBom = Boolean(data?.bom?.itemId || data?.bom?.id);
+  const isEditingExistingBom = Boolean(
+    data?.bom?.id ?? data?.id ?? data?.bom?.itemId
+  );
 
   const hasCurrentParentInOptions = useMemo(() => {
     if (!parentItemId) {

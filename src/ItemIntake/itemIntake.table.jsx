@@ -104,9 +104,16 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
       sortable: true,
     },
     {
+      name: "Actions",
       field: "id",
+      minWidth: "135px",
+      width: "135px",
       selector: (row) => (
-        <div className="btn-group" role="group" aria-label="Action Buttons">
+        <div
+          className="btn-group btn-group-sm flex-nowrap"
+          role="group"
+          aria-label="Action Buttons"
+        >
           <button
             type="button"
             className="btn btn-outline-primary"

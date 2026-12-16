@@ -4,25 +4,30 @@ import SideBarMenuItem from './SideBarMenuItem';
 import authService from '../../../Auth/auth.service';
 
 const SideBarMenuDev = () => {
+  const userRole = authService.userValue?.role;
+
   return (
     <ul
-      className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-center align-items-sm-start"
+      className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-center align-items-sm-start w-100"
       id="menu"
     >
       {sidebarMenuList.reduce((acc, item, index) => {
-        if (!item.roles.includes(authService.userValue.role)) return acc;
+        if (!item.roles?.includes(userRole)) return acc;
 
-        if (item?.subItems?.length > 0) {
-          item.subItems = item.subItems.reduce((acc, subItem) => {
-            if (!subItem?.roles) return [...acc, subItem];
+        const normalizedItem =
+          item?.subItems?.length > 0
+            ? {
+                ...item,
+                subItems: item.subItems.filter(
+                  (subItem) => !subItem?.roles || subItem.roles.includes(userRole)
+                ),
+              }
+            : item;
 
-            if (!subItem?.roles.includes(authService.userValue.role)) return acc;
-
-            return [...acc, subItem];
-
-          }, [])
-        }
-        return [...acc, <SideBarMenuItem item={item} key={`${item.label}-${index}`} />];
+        return [
+          ...acc,
+          <SideBarMenuItem item={normalizedItem} key={`${item.label}-${index}`} />,
+        ];
       }, [])}
     </ul>
   );

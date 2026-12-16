@@ -3,7 +3,6 @@ import DataTable from 'react-data-table-component';
 import { SearchData } from '../../context/search-context';
 import DataTableSearch from './DataTableSearch';
 
-
 const DataTableCard = ({ title, columns, footer }) => {
   const {
     data,
@@ -18,7 +17,7 @@ const DataTableCard = ({ title, columns, footer }) => {
   } = useContext(SearchData);
 
   return (
-    <div className="card mt-3 chart-card">
+    <div className="card mt-3 chart-card min-w-0">
       <div className="card-header">
         <DataTableSearch
           title={title}
@@ -26,9 +25,8 @@ const DataTableCard = ({ title, columns, footer }) => {
           setSearch={setSearch}
           isSearch={isSearch}
         />
-
       </div>
-      <div className="card-body">
+      <div className="card-body min-w-0">
         <DataTable
           columns={columns}
           data={data?.results}
@@ -36,9 +34,8 @@ const DataTableCard = ({ title, columns, footer }) => {
           sortServer
           onSort={(column, sortDirection) => {
             if (column?.sortable) {
-              setSortBy(`${column.field}:${sortDirection}`)
+              setSortBy(`${column.field}:${sortDirection}`);
             }
-
           }}
           pagination
           paginationServer
@@ -52,9 +49,7 @@ const DataTableCard = ({ title, columns, footer }) => {
           responsive
           striped
         />
-        {footer ? (
-          <div>{footer}</div>
-        ) : null}
+        {footer ? <div>{footer}</div> : null}
       </div>
     </div>
   );

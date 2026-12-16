@@ -9,6 +9,30 @@ const WORK_ORDER_STATUSES = [
   "CANCELLED",
 ];
 
+const WORK_ORDER_TYPES = ["BUILD", "REWORK", "KITTING", "REPAIR"];
+
+const WORK_ORDER_PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"];
+
+const UNIT_OF_MEASURE_OPTIONS = [
+  "EA",
+  "PCS",
+  "SET",
+  "BOX",
+  "CASE",
+  "PACK",
+  "ROLL",
+  "KG",
+  "G",
+  "LB",
+  "OZ",
+  "L",
+  "ML",
+  "M",
+  "CM",
+  "FT",
+  "IN",
+];
+
 const hasValue = (value) =>
   value !== null && value !== undefined && String(value).trim() !== "";
 
@@ -57,11 +81,25 @@ const buildInitialState = (data) => {
       : [];
 
   return {
+    workOrderType: workOrder?.workOrderType ?? "BUILD",
+    priority: workOrder?.priority ?? "NORMAL",
     assignedTo: hasValue(workOrder?.assignedTo)
       ? String(workOrder.assignedTo)
       : "",
+    quantity: hasValue(workOrder?.quantity) ? String(workOrder.quantity) : "1",
+    completedQuantity: hasValue(workOrder?.completedQuantity)
+      ? String(workOrder.completedQuantity)
+      : "0",
+    scrapQuantity: hasValue(workOrder?.scrapQuantity)
+      ? String(workOrder.scrapQuantity)
+      : "0",
+    lotNumber: workOrder?.lotNumber ?? "",
+    parentWorkOrderId: hasValue(workOrder?.parentWorkOrderId)
+      ? String(workOrder.parentWorkOrderId)
+      : "",
     dueBy: toDateInputValue(workOrder?.dueBy),
     status: workOrder?.status ?? "PLANNED",
+    statusReason: workOrder?.statusReason ?? "",
     notes: workOrder?.notes ?? "",
     reconciliations: rawReconciliations.map((rec, index) => {
       const initialQty = hasValue(rec?.actualQuantityUsed)
@@ -82,6 +120,7 @@ const buildInitialState = (data) => {
           (rec?.componentItemId != null
             ? `Item #${rec.componentItemId}`
             : "—"),
+        componentUom: rec?.componentUom ?? "EA",
         expectedQuantity: rec?.expectedQuantity,
         actualQuantityUsed: initialQty !== "" ? String(initialQty) : "",
         notes: rec?.notes ?? "",
@@ -157,7 +196,37 @@ const EditWorkOrderModal = ({
     e.preventDefault();
     setError(null);
 
+    const parsedQuantity = Number(form.quantity);
+    if (!parsedQuantity || !Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
+      setError("Quantity must be greater than 0.");
+      return;
+    }
+
+    const parsedCompleted = Number(form.completedQuantity);
+    if (Number.isNaN(parsedCompleted) || parsedCompleted < 0) {
+      setError("Completed quantity cannot be negative.");
+      return;
+    }
+
+    const parsedScrap = Number(form.scrapQuantity);
+    if (Number.isNaN(parsedScrap) || parsedScrap < 0) {
+      setError("Scrap quantity cannot be negative.");
+      return;
+    }
+
     const assignedTo = form.assignedTo === "" ? null : Number(form.assignedTo);
+    const parentWorkOrderId =
+      form.parentWorkOrderId === "" ? null : Number(form.parentWorkOrderId);
+    if (
+      parentWorkOrderId !== null &&
+      (!Number.isInteger(parentWorkOrderId) || parentWorkOrderId <= 0)
+    ) {
+      setError("Parent Work Order ID must be a positive number.");
+      return;
+    }
+
+    const trimmedLotNumber = form.lotNumber.trim();
+    const trimmedStatusReason = form.statusReason.trim();
     const trimmedNotes = form.notes.trim();
 
     const reconciliationUpdates = [];
@@ -171,9 +240,7 @@ const EditWorkOrderModal = ({
             : "";
 
       if (effectiveQtyStr === "") {
-        setError(
-          `Quantity used is required for ${rec.componentItemNumber}.`
-        );
+        setError(`Quantity used is required for ${rec.componentItemNumber}.`);
         return;
       }
 
@@ -190,15 +257,24 @@ const EditWorkOrderModal = ({
       reconciliationUpdates.push({
         reconciliationId: rec.reconciliationId,
         componentItemId: rec.componentItemId,
+        componentUom: rec.componentUom || "EA",
         actualQuantityUsed: numQty,
         notes: trimmedRecNotes.length > 0 ? trimmedRecNotes : null,
       });
     }
 
     const payload = {
+      workOrderType: form.workOrderType || "BUILD",
+      priority: form.priority || "NORMAL",
       assignedTo,
+      quantity: parsedQuantity,
+      completedQuantity: parsedCompleted,
+      scrapQuantity: parsedScrap,
+      lotNumber: trimmedLotNumber.length > 0 ? trimmedLotNumber : null,
+      parentWorkOrderId,
       status: form.status || "PLANNED",
       dueBy: toIsoDateString(form.dueBy),
+      statusReason: trimmedStatusReason.length > 0 ? trimmedStatusReason : null,
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
       reconciliations: reconciliationUpdates,
     };
@@ -300,14 +376,60 @@ const EditWorkOrderModal = ({
                 </div>
 
                 <div className="col-md-4">
-                  <label className="form-label fw-semibold">Quantity</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={formatQuantity(workOrder?.quantity)}
-                    disabled
-                    readOnly
-                  />
+                  <label htmlFor="workOrderType" className="form-label fw-semibold">
+                    Work Order Type
+                  </label>
+                  <select
+                    className="form-select"
+                    id="workOrderType"
+                    name="workOrderType"
+                    value={form.workOrderType}
+                    onChange={handleFieldChange}
+                  >
+                    {WORK_ORDER_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="col-md-4">
+                  <label htmlFor="status" className="form-label fw-semibold">
+                    Status
+                  </label>
+                  <select
+                    className="form-select"
+                    id="status"
+                    name="status"
+                    value={form.status}
+                    onChange={handleFieldChange}
+                  >
+                    {WORK_ORDER_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="col-md-4">
+                  <label htmlFor="priority" className="form-label fw-semibold">
+                    Priority
+                  </label>
+                  <select
+                    className="form-select"
+                    id="priority"
+                    name="priority"
+                    value={form.priority}
+                    onChange={handleFieldChange}
+                  >
+                    {WORK_ORDER_PRIORITIES.map((prio) => (
+                      <option key={prio} value={prio}>
+                        {prio}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="col-md-4">
@@ -331,6 +453,92 @@ const EditWorkOrderModal = ({
                 </div>
 
                 <div className="col-md-4">
+                  <label htmlFor="quantity" className="form-label fw-semibold">
+                    Target Quantity
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    className="form-control"
+                    id="quantity"
+                    name="quantity"
+                    value={form.quantity}
+                    onChange={handleFieldChange}
+                    required
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label
+                    htmlFor="completedQuantity"
+                    className="form-label fw-semibold"
+                  >
+                    Completed Qty
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="form-control"
+                    id="completedQuantity"
+                    name="completedQuantity"
+                    value={form.completedQuantity}
+                    onChange={handleFieldChange}
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label
+                    htmlFor="scrapQuantity"
+                    className="form-label fw-semibold"
+                  >
+                    Scrap Qty
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="form-control"
+                    id="scrapQuantity"
+                    name="scrapQuantity"
+                    value={form.scrapQuantity}
+                    onChange={handleFieldChange}
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label htmlFor="lotNumber" className="form-label fw-semibold">
+                    Lot Number
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="lotNumber"
+                    name="lotNumber"
+                    value={form.lotNumber}
+                    onChange={handleFieldChange}
+                    placeholder="e.g. LOT-WO-202612"
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label
+                    htmlFor="parentWorkOrderId"
+                    className="form-label fw-semibold"
+                  >
+                    Parent WO ID
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    className="form-control"
+                    id="parentWorkOrderId"
+                    name="parentWorkOrderId"
+                    value={form.parentWorkOrderId}
+                    onChange={handleFieldChange}
+                    placeholder="None"
+                  />
+                </div>
+
+                <div className="col-md-4">
                   <label htmlFor="dueBy" className="form-label fw-semibold">
                     Due By
                   </label>
@@ -344,23 +552,19 @@ const EditWorkOrderModal = ({
                   />
                 </div>
 
-                <div className="col-md-4">
-                  <label htmlFor="status" className="form-label fw-semibold">
-                    Status
+                <div className="col-12">
+                  <label htmlFor="statusReason" className="form-label fw-semibold">
+                    Status Reason
                   </label>
-                  <select
-                    className="form-select"
-                    id="status"
-                    name="status"
-                    value={form.status}
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="statusReason"
+                    name="statusReason"
+                    value={form.statusReason}
                     onChange={handleFieldChange}
-                  >
-                    {WORK_ORDER_STATUSES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Optional reason for status, hold, or rework..."
+                  />
                 </div>
 
                 <div className="col-12">
@@ -398,8 +602,9 @@ const EditWorkOrderModal = ({
                         <thead className="table-light">
                           <tr>
                             <th>Component Item</th>
+                            <th style={{ width: "110px" }}>UOM</th>
                             <th>Qty Needed</th>
-                            <th style={{ width: "160px" }}>Qty Used</th>
+                            <th style={{ width: "150px" }}>Qty Used</th>
                             <th>Notes</th>
                           </tr>
                         </thead>
@@ -408,6 +613,25 @@ const EditWorkOrderModal = ({
                             <tr key={rec.key}>
                               <td className="fw-medium">
                                 {rec.componentItemNumber}
+                              </td>
+                              <td>
+                                <select
+                                  className="form-select form-select-sm"
+                                  value={rec.componentUom}
+                                  onChange={(e) =>
+                                    handleReconciliationChange(
+                                      index,
+                                      "componentUom",
+                                      e.target.value
+                                    )
+                                  }
+                                >
+                                  {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                                    <option key={uom} value={uom}>
+                                      {uom}
+                                    </option>
+                                  ))}
+                                </select>
                               </td>
                               <td>{formatQuantity(rec.expectedQuantity)}</td>
                               <td>

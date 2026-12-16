@@ -2,14 +2,13 @@ import React from 'react';
 
 const DataTableSearch = ({ title, search, setSearch, isSearch }) => {
   return (
-    <div
-      className="container-fluid d-grid gap-3 align-items-center"
-      style={{ gridTemplateColumns: '1fr 2fr' }}
-    >
-      <h3>{title}</h3>
-      <div className="d-flex align-items-center">
+    <div className="row g-2 align-items-center">
+      <div className="col-12 col-sm-4">
+        <h3 className="m-0">{title}</h3>
+      </div>
+      <div className="col-12 col-sm-8">
         {isSearch && (
-          <form className="w-100 me-3">
+          <form className="w-100" onSubmit={(e) => e.preventDefault()}>
             <input
               type="search"
               className="form-control"

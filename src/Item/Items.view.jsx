@@ -11,7 +11,7 @@ import authService from '../Auth/auth.service';
 import itemService from './item.service';
 
 const Items = () => {
-  const { role } = authService.userValue;
+  const role = authService.userValue?.role;
   const {
     data,
     page,
@@ -71,9 +71,9 @@ const Items = () => {
         isSearch: true,
       }}
     >
-      <div className="container p-0 ms-5 mt-5">
+      <div className="container-fluid px-2 px-sm-3 px-md-4 mt-3 mt-md-5 min-w-0">
         <div className="row">
-          <div className="col-11">
+          <div className="col-12 col-xl-11 min-w-0">
             <DataTableCard
               title={'Items'}
               columns={itemColumns(
@@ -88,6 +88,7 @@ const Items = () => {
               <div className="row mt-4">
                 <div className="col">
                   <button
+                    type="button"
                     className="btn btn-primary"
                     onClick={() => {
                       setSelectedEditItem(null);

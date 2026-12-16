@@ -20,7 +20,7 @@ const SideBarMenuItem = ({ item }) => {
 
   if (!hasSubItems) {
     return (
-      <li className="nav-item menu-item-li">
+      <li className="nav-item menu-item-li w-100">
         <button
           type="button"
           className={`nav-link align-middle px-0 ${
@@ -43,7 +43,7 @@ const SideBarMenuItem = ({ item }) => {
   }
 
   return (
-    <li className="nav-item menu-item-li">
+    <li className="nav-item menu-item-li w-100">
       <button
         type="button"
         aria-expanded={isOpen}
@@ -61,9 +61,7 @@ const SideBarMenuItem = ({ item }) => {
           {item.label}
         </span>
       </button>
-      <ul
-        className={`collapse ${isOpen ? 'show' : ''} nav flex-column ms-1`}
-      >
+      <ul className={`collapse ${isOpen ? 'show' : ''} nav flex-column ms-1`}>
         {item.subItems.map((subItem, index) => (
           <SubItem item={subItem} key={`${subItem.label}-${index}`} />
         ))}

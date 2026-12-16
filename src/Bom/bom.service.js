@@ -6,15 +6,16 @@ export function createBom(params) {
 }
 
 export function createBomItem(bomItem) {
-  return authHttp.post('/api/bomitems/item', bomItem);
+  return authHttp.post("/api/bomitems/item", bomItem);
 }
 
 export function createBomItemsBatch(batchBomItems) {
   return authHttp.post("/api/bomitems/batch", batchBomItems);
 }
+
 export function getAllBoms(params) {
   const query = queryString.stringify(params);
-  return authHttp.get(`/api/boms?${query}`)
+  return authHttp.get(`/api/boms?${query}`);
 }
 
 export function getBomById(id) {
@@ -22,7 +23,7 @@ export function getBomById(id) {
 }
 
 export function getBomByItemId(itemId) {
-  return authHttp.get(`api/boms/${itemId}/bom`);
+  return authHttp.get(`/api/boms/${itemId}/bom`);
 }
 
 export function updateBomItem(id, bomItem) {
@@ -32,7 +33,6 @@ export function updateBomItem(id, bomItem) {
 export function deleteBomItem(id) {
   return authHttp.delete(`/api/bomitems/${id}`);
 }
-
 
 export function updateBom(id, bom) {
   return authHttp.put(`/api/boms/${id}`, bom);
@@ -47,10 +47,6 @@ export function getTimeSeries(params) {
   return authHttp.get(`/api/boms/timeSeries?${query}`);
 }
 
-
-
-
-
 const bomService = {
   createBom,
   createBomItem,
@@ -63,6 +59,6 @@ const bomService = {
   deleteBom,
   deleteBomItem,
   getTimeSeries,
-}
+};
 
 export default bomService;

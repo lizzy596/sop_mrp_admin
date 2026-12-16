@@ -104,9 +104,9 @@ const ItemIntakeView = () => {
 
   return (
     <SearchDataProvider value={searchContextValue}>
-      <div className="container p-0 ms-5 mt-5">
-        <div className="row">
-          <div className="col-11">
+      <div className="container-fluid px-1 px-sm-2 mt-2 mt-md-3 min-w-0">
+        <div className="row g-0">
+          <div className="col-12 min-w-0">
             {actionError && (
               <div
                 className="alert alert-danger alert-dismissible fade show mb-3"
@@ -125,7 +125,7 @@ const ItemIntakeView = () => {
             <DataTableCard title={"Item Intake"} columns={tableColumns} />
 
             {canManageIntakes && (
-              <div className="row mt-4">
+              <div className="row mt-3">
                 <div className="col">
                   <button
                     type="button"

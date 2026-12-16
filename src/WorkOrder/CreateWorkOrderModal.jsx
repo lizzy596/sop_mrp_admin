@@ -9,6 +9,10 @@ const WORK_ORDER_STATUSES = [
   "CANCELLED",
 ];
 
+const WORK_ORDER_TYPES = ["BUILD", "REWORK", "KITTING", "REPAIR"];
+
+const WORK_ORDER_PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"];
+
 const ALLOWED_TARGET_ITEM_TYPES = new Set(["FINAL", "COMPONENT"]);
 
 const toDateInputValue = (value) => {
@@ -53,16 +57,29 @@ const buildInitialForm = (data, eligibleItems) => {
   );
 
   const assignedToVal = data?.assignedTo ?? data?.workOrder?.assignedTo;
+  const parentIdVal =
+    data?.parentWorkOrderId ?? data?.workOrder?.parentWorkOrderId;
 
   return {
     targetItemId: matchedItem ? String(matchedItem.id) : "",
+    workOrderType:
+      data?.workOrderType ?? data?.workOrder?.workOrderType ?? "BUILD",
+    priority: data?.priority ?? data?.workOrder?.priority ?? "NORMAL",
     quantity: data?.quantity ?? 1,
+    lotNumber: data?.lotNumber ?? data?.workOrder?.lotNumber ?? "",
+    parentWorkOrderId:
+      parentIdVal !== null && parentIdVal !== undefined && parentIdVal !== ""
+        ? String(parentIdVal)
+        : "",
     assignedTo:
-      assignedToVal !== null && assignedToVal !== undefined && assignedToVal !== ""
+      assignedToVal !== null &&
+      assignedToVal !== undefined &&
+      assignedToVal !== ""
         ? String(assignedToVal)
         : "",
     status: data?.status ?? data?.workOrder?.status ?? "PLANNED",
     dueBy: toDateInputValue(data?.dueBy ?? data?.workOrder?.dueBy),
+    statusReason: data?.statusReason ?? data?.workOrder?.statusReason ?? "",
     notes: data?.notes ?? data?.workOrder?.notes ?? "",
   };
 };
@@ -137,9 +154,14 @@ const CreateWorkOrderModal = ({
     e.preventDefault();
     setError(null);
 
-    const targetItemId = form.targetItemId === "" ? null : Number(form.targetItemId);
+    const targetItemId =
+      form.targetItemId === "" ? null : Number(form.targetItemId);
     const quantity = form.quantity === "" ? null : Number(form.quantity);
     const assignedTo = form.assignedTo === "" ? null : Number(form.assignedTo);
+    const parentWorkOrderId =
+      form.parentWorkOrderId === "" ? null : Number(form.parentWorkOrderId);
+    const trimmedLotNumber = form.lotNumber.trim();
+    const trimmedStatusReason = form.statusReason.trim();
     const trimmedNotes = form.notes.trim();
 
     if (!targetItemId || targetItemId <= 0) {
@@ -150,13 +172,25 @@ const CreateWorkOrderModal = ({
       setError("Quantity must be greater than 0.");
       return;
     }
+    if (
+      parentWorkOrderId !== null &&
+      (!Number.isInteger(parentWorkOrderId) || parentWorkOrderId <= 0)
+    ) {
+      setError("Parent Work Order ID must be a positive number.");
+      return;
+    }
 
     const payload = {
       targetItemId,
+      workOrderType: form.workOrderType || "BUILD",
+      priority: form.priority || "NORMAL",
       quantity,
+      lotNumber: trimmedLotNumber.length > 0 ? trimmedLotNumber : null,
+      parentWorkOrderId,
       assignedTo,
       status: form.status || "PLANNED",
       dueBy: toIsoDateString(form.dueBy),
+      statusReason: trimmedStatusReason.length > 0 ? trimmedStatusReason : null,
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
     };
 
@@ -232,20 +266,19 @@ const CreateWorkOrderModal = ({
                 </div>
 
                 <div className="col-md-6">
-                  <label htmlFor="assignedTo" className="form-label">
-                    Assigned To
+                  <label htmlFor="workOrderType" className="form-label">
+                    Work Order Type
                   </label>
                   <select
                     className="form-select"
-                    id="assignedTo"
-                    name="assignedTo"
-                    value={form.assignedTo}
+                    id="workOrderType"
+                    name="workOrderType"
+                    value={form.workOrderType}
                     onChange={handleChange}
                   >
-                    <option value="">Unassigned</option>
-                    {userOptions.map((user) => (
-                      <option key={user.id} value={user.id}>
-                        {user.email}
+                    {WORK_ORDER_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
                       </option>
                     ))}
                   </select>
@@ -287,6 +320,45 @@ const CreateWorkOrderModal = ({
                 </div>
 
                 <div className="col-md-4">
+                  <label htmlFor="priority" className="form-label">
+                    Priority
+                  </label>
+                  <select
+                    className="form-select"
+                    id="priority"
+                    name="priority"
+                    value={form.priority}
+                    onChange={handleChange}
+                  >
+                    {WORK_ORDER_PRIORITIES.map((prio) => (
+                      <option key={prio} value={prio}>
+                        {prio}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="col-md-4">
+                  <label htmlFor="assignedTo" className="form-label">
+                    Assigned To
+                  </label>
+                  <select
+                    className="form-select"
+                    id="assignedTo"
+                    name="assignedTo"
+                    value={form.assignedTo}
+                    onChange={handleChange}
+                  >
+                    <option value="">Unassigned</option>
+                    {userOptions.map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="col-md-4">
                   <label htmlFor="dueBy" className="form-label">
                     Due By
                   </label>
@@ -297,6 +369,52 @@ const CreateWorkOrderModal = ({
                     name="dueBy"
                     value={form.dueBy}
                     onChange={handleChange}
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label htmlFor="lotNumber" className="form-label">
+                    Lot Number
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="lotNumber"
+                    name="lotNumber"
+                    value={form.lotNumber}
+                    onChange={handleChange}
+                    placeholder="Optional lot #"
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <label htmlFor="parentWorkOrderId" className="form-label">
+                    Parent WO ID
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    className="form-control"
+                    id="parentWorkOrderId"
+                    name="parentWorkOrderId"
+                    value={form.parentWorkOrderId}
+                    onChange={handleChange}
+                    placeholder="Optional parent work order ID"
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <label htmlFor="statusReason" className="form-label">
+                    Status Reason
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="statusReason"
+                    name="statusReason"
+                    value={form.statusReason}
+                    onChange={handleChange}
+                    placeholder="Optional initial status reason..."
                   />
                 </div>
 
@@ -315,8 +433,6 @@ const CreateWorkOrderModal = ({
                   />
                 </div>
               </div>
-
-              
             </div>
 
             <div className="modal-footer">
