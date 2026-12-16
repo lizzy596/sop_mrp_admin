@@ -1,17 +1,17 @@
 const sidebarMenuList = [
-  {
-    label: "Main",
-    path: "/dashboard",
-    icon: "broadcast",
-    isActiveIcon: "broadcast-pin",
-    roles: ["systemAdmin", "admin"],
-  },
-  {
-    label: "Users",
-    path: "/users",
-    icon: "people",
-    roles: ["systemAdmin", "admin"],
-  },
+  // {
+  //   label: "Main",
+  //   path: "/dashboard",
+  //   icon: "broadcast",
+  //   isActiveIcon: "broadcast-pin",
+  //   roles: ["systemAdmin", "admin"],
+  // },
+  // {
+  //   label: "Users",
+  //   path: "/users",
+  //   icon: "people",
+  //   roles: ["systemAdmin", "admin"],
+  // },
     {
     label: "Inventory",
     path: "/inventory",

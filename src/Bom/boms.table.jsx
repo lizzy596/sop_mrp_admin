@@ -1,24 +1,38 @@
-import authService from '../Auth/auth.service';
+import authService from "../Auth/auth.service";
 
-const bomColumns = (getBomDetails, deleteById, updateBomById, editBomDetails, setIsEditOpen) => {
+const bomColumns = (
+  getBomDetails,
+  deleteById,
+  updateBomById,
+  editBomDetails,
+  setIsEditOpen
+) => {
   const { role } = authService.userValue;
   return [
     {
-      name: 'Product Number',
-      field: 'productNumber',
-      maxWidth: '150px',
-      selector: (row) => <span className={"name-text"}>{row?.productNumber}</span>,
+      name: "Item Number",
+      field: "itemNumber",
+      maxWidth: "150px",
+      selector: (row) => (
+        <span className="name-text">
+          {row?.itemNumber || row?.productNumber || ""}
+        </span>
+      ),
       sortable: true,
     },
     {
-      name: 'Product Description',
-      field: 'productDescription',
-      maxWidth: '250px',
-      selector: (row) => <span className={"name-text"}>{row?.productDescription}</span>,
+      name: "Item Description",
+      field: "itemDescription",
+      maxWidth: "250px",
+      selector: (row) => (
+        <span className="name-text">
+          {row?.itemDescription || row?.productDescription || ""}
+        </span>
+      ),
       sortable: true,
     },
     {
-      field: 'id',
+      field: "id",
       selector: (row) => {
         return (
           <div className="btn-group" role="group" aria-label="Basic example">
@@ -50,7 +64,9 @@ const bomColumns = (getBomDetails, deleteById, updateBomById, editBomDetails, se
                 <i className="bi bi-trash"></i>
               </button>
             )}
-            {(role === "systemAdmin" || role === "admin" || role === "support") && (
+            {(role === "systemAdmin" ||
+              role === "admin" ||
+              role === "support") && (
               <button
                 type="button"
                 className="btn btn-outline-warning"
@@ -62,7 +78,7 @@ const bomColumns = (getBomDetails, deleteById, updateBomById, editBomDetails, se
                 <i className="bi bi-pencil-square"></i>
               </button>
             )}
-            {(row.bomType === 'COMPONENT' || row.bomType === 'FINAL') && (
+            {(row.bomType === "COMPONENT" || row.bomType === "FINAL") && (
               <button
                 type="button"
                 className="btn btn-outline-success"

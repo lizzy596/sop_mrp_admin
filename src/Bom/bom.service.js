@@ -8,6 +8,10 @@ export function createBom(params) {
 export function createBomItem(bomItem) {
   return authHttp.post('/api/bomitems/item', bomItem);
 }
+
+export function createBomItemsBatch(batchBomItems) {
+  return authHttp.post("/api/bomitems/batch", batchBomItems);
+}
 export function getAllBoms(params) {
   const query = queryString.stringify(params);
   return authHttp.get(`/api/boms?${query}`)
@@ -50,6 +54,7 @@ export function getTimeSeries(params) {
 const bomService = {
   createBom,
   createBomItem,
+  createBomItemsBatch,
   getAllBoms,
   getBomById,
   getBomByItemId,

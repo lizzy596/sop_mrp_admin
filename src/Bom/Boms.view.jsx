@@ -33,6 +33,7 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
     const getBomDetails = useCallback(async (id) => {
     try {
       const res = await bomService.getBomById(id);
+          console.log('bom ', res.data);
       setSelectedItem(res.data)
       refetch();
     } catch {
@@ -42,7 +43,8 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
 
   const editBomDetails = useCallback(async (id) => {
   try {
-    const res = await bomService.getBomyId(id);
+    const res = await bomService.getBomById(id);
+    console.log('bom ', res.data);
     setSelectedEditItem(res.data); 
     refetch();
   } catch {
@@ -106,15 +108,15 @@ const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = use
             {(role === 'admin' || role === 'systemAdmin' || role === 'support') && (
               <div className="row mt-4">
                 <div className="col">
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setSelectedItem(null); // Clear data so it's a fresh "Add"
-                      setIsEditOpen(true);
-                    }}
-                  >
-                    Add Bom
-                  </button>
+                 <button
+  className="btn btn-primary"
+  onClick={() => {
+    setSelectedEditItem(null); // Clear edit item so it's a fresh "Add"
+    setIsEditOpen(true);
+  }}
+>
+  Add Bom
+</button>
                 </div>
               </div>
             )}

@@ -8,6 +8,30 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
 };
 
+const resolveReceivedDisplay = (row) => {
+  const qty =
+    row?.receivedQuantity !== undefined && row?.receivedQuantity !== null
+      ? row.receivedQuantity
+      : row?.quantity ?? 0;
+  const uom = row?.receivedUnitOfMeasure || row?.unitOfMeasure || "EA";
+  return `${qty} / ${uom}`;
+};
+
+const resolveListedDisplay = (row) => {
+  const qty =
+    row?.listedQuantity !== undefined && row?.listedQuantity !== null
+      ? row.listedQuantity
+      : row?.receivedQuantity !== undefined && row?.receivedQuantity !== null
+        ? row.receivedQuantity
+        : row?.quantity ?? 0;
+  const uom =
+    row?.listedUnitOfMeasure ||
+    row?.receivedUnitOfMeasure ||
+    row?.unitOfMeasure ||
+    "EA";
+  return `${qty} / ${uom}`;
+};
+
 const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOpen) => {
   const { role } = authService.userValue || {};
 
@@ -20,13 +44,20 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
       sortable: true,
     },
     {
-      name: "Quantity",
-      field: "quantity",
-      width: "125px",
+      name: "Received",
+      field: "received_quantity",
+      width: "135px",
       selector: (row) => (
-        <span className="name-text">
-          {`${row?.quantity ?? 0} / ${row?.unitOfMeasure ?? "EA"}`}
-        </span>
+        <span className="name-text">{resolveReceivedDisplay(row)}</span>
+      ),
+      sortable: true,
+    },
+    {
+      name: "Listed",
+      field: "listed_quantity",
+      width: "135px",
+      selector: (row) => (
+        <span className="name-text">{resolveListedDisplay(row)}</span>
       ),
       sortable: true,
     },

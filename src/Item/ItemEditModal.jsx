@@ -35,6 +35,9 @@ const DEFAULT_HAS_EXPIRY = null;
 const DEFAULT_SAFETY_STOCK = 5;
 const DEFAULT_UNIT_OF_MEASURE = "EA";
 
+const LOCKED_FIELDS_MESSAGE =
+  "Unit of Measure, Tracked By, and Has Expiry Date can no longer be updated once item intake records exist.";
+
 const toHasExpiryChoice = (value) => {
   if (value === true || value === "YES") {
     return "YES";
@@ -55,6 +58,9 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
   const [description, setDescription] = useState("");
 
+  const isEditing = Boolean(data?.id);
+  const isLockedByQuantity = isEditing && Number(data?.quantity) > 0;
+
   const resetForm = useCallback(() => {
     setItemNumber("");
     setItemType(DEFAULT_ITEM_TYPE);
@@ -66,7 +72,6 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setErrors({});
   }, []);
 
-  // Populate form fields when editing an existing item or reset when closed
   useEffect(() => {
     if (data) {
       setItemNumber(data?.itemNumber || "");
@@ -130,13 +135,17 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       }
 
       if (res?.isError) {
-        return setErrors({ itemNumber: res?.data?.message || "An error occurred" });
+        const backendMessage = res?.data?.message || "An error occurred";
+        if (backendMessage.toLowerCase().includes("intake records")) {
+          return setErrors({ form: LOCKED_FIELDS_MESSAGE });
+        }
+        return setErrors({ form: backendMessage });
       }
 
       handleSubmit();
       closeModal();
     } catch (error) {
-      console.error(error.message);
+      setErrors({ form: error?.message || "An unexpected error occurred" });
     }
   }, [
     itemNumber,
@@ -174,6 +183,18 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
             ></button>
           </div>
           <div className="modal-body">
+            {errors?.form && (
+              <div className="alert alert-danger" role="alert">
+                {errors.form}
+              </div>
+            )}
+
+            {isLockedByQuantity && (
+              <div className="form-text text-muted mb-2">
+                {LOCKED_FIELDS_MESSAGE}
+              </div>
+            )}
+
             <form className="row g-3" onSubmit={(e) => e.preventDefault()}>
               <div className="col-md-12">
                 <TextInput
@@ -220,6 +241,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 </label>
                 <select
                   id="itemUnitOfMeasureId"
+                  disabled={isLockedByQuantity}
                   className={`form-select ${errors?.unitOfMeasure ? "is-invalid" : ""}`}
                   value={unitOfMeasure}
                   onChange={(e) => {
@@ -245,6 +267,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 </label>
                 <select
                   id="itemTrackedById"
+                  disabled={isLockedByQuantity}
                   className={`form-select ${errors?.trackedBy ? "is-invalid" : ""}`}
                   value={trackedBy}
                   onChange={(e) => {
@@ -289,6 +312,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                       id="itemHasExpiryYesId"
                       name="itemHasExpiry"
                       type="radio"
+                      disabled={isLockedByQuantity}
                       className={`form-check-input ${errors?.hasExpiry ? "is-invalid" : ""}`}
                       checked={selectedExpiryChoice === "YES"}
                       onChange={() => {
@@ -305,6 +329,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                       id="itemHasExpiryNoId"
                       name="itemHasExpiry"
                       type="radio"
+                      disabled={isLockedByQuantity}
                       className={`form-check-input ${errors?.hasExpiry ? "is-invalid" : ""}`}
                       checked={selectedExpiryChoice === "NO"}
                       onChange={() => {

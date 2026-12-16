@@ -8,6 +8,7 @@ import itemIntakeService from "./itemIntake.service";
 import itemService from "../Item/item.service";
 import authService from "../Auth/auth.service";
 import {
+  UNIT_OF_MEASURE_OPTIONS,
   DEFAULT_UNIT_OF_MEASURE,
   INTAKE_STATUS_OPTIONS,
   DEFAULT_INTAKE_STATUS,
@@ -41,9 +42,17 @@ const extractItemsList = (response) => {
 };
 
 const resolveItemRules = (item, fallbackData) => {
+  const canonicalUnitOfMeasure =
+    item?.unitOfMeasure ||
+    fallbackData?.listedUnitOfMeasure ||
+    fallbackData?.unitOfMeasure ||
+    DEFAULT_UNIT_OF_MEASURE;
+
   if (!item) {
     return {
-      unitOfMeasure: fallbackData?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE,
+      canonicalUnitOfMeasure,
+      defaultReceivedUnitOfMeasure:
+        fallbackData?.receivedUnitOfMeasure || canonicalUnitOfMeasure,
       requiresExpiry: false,
       expiryDisabled: false,
       requiresLot: false,
@@ -83,8 +92,8 @@ const resolveItemRules = (item, fallbackData) => {
   }
 
   return {
-    unitOfMeasure:
-      item?.unitOfMeasure || fallbackData?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE,
+    canonicalUnitOfMeasure,
+    defaultReceivedUnitOfMeasure: canonicalUnitOfMeasure,
     requiresExpiry,
     expiryDisabled: !requiresExpiry,
     requiresLot,
@@ -99,8 +108,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [itemOptions, setItemOptions] = useState([]);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [itemNumber, setItemNumber] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
+  const [receivedQuantity, setReceivedQuantity] = useState("1");
+  const [receivedUnitOfMeasure, setReceivedUnitOfMeasure] = useState(
+    DEFAULT_UNIT_OF_MEASURE
+  );
+  const [listedQuantity, setListedQuantity] = useState("1");
+  const [listedUnitOfMeasure, setListedUnitOfMeasure] = useState(
+    DEFAULT_UNIT_OF_MEASURE
+  );
   const [status, setStatus] = useState(DEFAULT_INTAKE_STATUS);
   const [lotNumber, setLotNumber] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
@@ -118,10 +133,15 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     [selectedItem, data]
   );
 
+  const isSameUnitAsItem =
+    receivedUnitOfMeasure === fieldRules.canonicalUnitOfMeasure;
+
   const resetForm = useCallback(() => {
     setItemNumber("");
-    setQuantity("1");
-    setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+    setReceivedQuantity("1");
+    setReceivedUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+    setListedQuantity("1");
+    setListedUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
     setStatus(DEFAULT_INTAKE_STATUS);
     setLotNumber("");
     setSerialNumber("");
@@ -141,6 +161,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setIsLoadingItems(true);
       try {
         const res = await itemService.getAllItems({ page: 1, limit: 1000 });
+        console.log('get all items', res)
         if (!active) {
           return;
         }
@@ -166,11 +187,30 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
   useEffect(() => {
     if (data) {
+      const initialReceivedQty =
+        data?.receivedQuantity !== undefined && data?.receivedQuantity !== null
+          ? String(data.receivedQuantity)
+          : data?.quantity !== undefined && data?.quantity !== null
+            ? String(data.quantity)
+            : "1";
+      const initialReceivedUom =
+        data?.receivedUnitOfMeasure ||
+        data?.unitOfMeasure ||
+        DEFAULT_UNIT_OF_MEASURE;
+      const initialListedQty =
+        data?.listedQuantity !== undefined && data?.listedQuantity !== null
+          ? String(data.listedQuantity)
+          : initialReceivedQty;
+      const initialListedUom =
+        data?.listedUnitOfMeasure ||
+        data?.unitOfMeasure ||
+        DEFAULT_UNIT_OF_MEASURE;
+
       setItemNumber(data?.itemNumber || "");
-      setQuantity(
-        data?.quantity !== undefined && data?.quantity !== null ? String(data.quantity) : "1"
-      );
-      setUnitOfMeasure(data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE);
+      setReceivedQuantity(initialReceivedQty);
+      setReceivedUnitOfMeasure(initialReceivedUom);
+      setListedQuantity(initialListedQty);
+      setListedUnitOfMeasure(initialListedUom);
       setStatus(data?.status || DEFAULT_INTAKE_STATUS);
       setLotNumber(data?.lotNumber || "");
       setSerialNumber(data?.serialNumber || "");
@@ -184,10 +224,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [data, isOpen, resetForm]);
 
   useEffect(() => {
-    setUnitOfMeasure(fieldRules.unitOfMeasure);
+    setListedUnitOfMeasure(fieldRules.canonicalUnitOfMeasure);
 
     if (!selectedItem) {
       return;
+    }
+
+    if (!data?.id) {
+      setReceivedUnitOfMeasure(fieldRules.defaultReceivedUnitOfMeasure);
     }
 
     if (fieldRules.expiryDisabled) {
@@ -199,7 +243,13 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     if (fieldRules.serialDisabled) {
       setSerialNumber("");
     }
-  }, [selectedItem, fieldRules]);
+  }, [selectedItem, fieldRules, data?.id]);
+
+  useEffect(() => {
+    if (receivedUnitOfMeasure === fieldRules.canonicalUnitOfMeasure) {
+      setListedQuantity(receivedQuantity);
+    }
+  }, [receivedQuantity, receivedUnitOfMeasure, fieldRules.canonicalUnitOfMeasure]);
 
   const closeModal = useCallback(() => {
     toggle();
@@ -211,6 +261,15 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
     if (!itemNumber) {
       fieldErrors.itemNumber = "Item number is required";
+    }
+    if (
+      !isSameUnitAsItem &&
+      (listedQuantity === "" ||
+        listedQuantity === null ||
+        Number.isNaN(Number(listedQuantity)) ||
+        Number(listedQuantity) <= 0)
+    ) {
+      fieldErrors.listedQuantity = `Listed quantity (${fieldRules.canonicalUnitOfMeasure}) is required when received unit differs from item unit`;
     }
     if (fieldRules.requiresExpiry && !expirationDate) {
       fieldErrors.expirationDate = "Expiration date is required for this item";
@@ -234,7 +293,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           ? Number(data.receivedBy)
           : null;
 
-    const effectiveUnitOfMeasure = fieldRules.unitOfMeasure;
+    const effectiveListedQuantity = isSameUnitAsItem
+      ? receivedQuantity === ""
+        ? ""
+        : Number(receivedQuantity)
+      : listedQuantity === ""
+        ? null
+        : Number(listedQuantity);
+
     const effectiveLotNumber = fieldRules.lotDisabled ? null : lotNumber.trim() || null;
     const effectiveSerialNumber = fieldRules.serialDisabled
       ? null
@@ -245,8 +311,10 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
     const payload = {
       itemNumber,
-      quantity: quantity === "" ? "" : Number(quantity),
-      unitOfMeasure: effectiveUnitOfMeasure,
+      receivedQuantity: receivedQuantity === "" ? "" : Number(receivedQuantity),
+      receivedUnitOfMeasure,
+      listedQuantity: effectiveListedQuantity,
+      listedUnitOfMeasure: fieldRules.canonicalUnitOfMeasure,
       status,
       lotNumber: effectiveLotNumber,
       serialNumber: effectiveSerialNumber,
@@ -264,7 +332,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
     const formattedPayload = {
       ...value,
-      unitOfMeasure: effectiveUnitOfMeasure,
+      receivedUnitOfMeasure,
+      listedQuantity:
+        value.listedQuantity !== null && value.listedQuantity !== undefined
+          ? value.listedQuantity
+          : isSameUnitAsItem
+            ? value.receivedQuantity
+            : null,
+      listedUnitOfMeasure: fieldRules.canonicalUnitOfMeasure,
       lotNumber: effectiveLotNumber,
       serialNumber: effectiveSerialNumber,
       expirationDate: value.expirationDate
@@ -291,7 +366,10 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     }
   }, [
     itemNumber,
-    quantity,
+    receivedQuantity,
+    receivedUnitOfMeasure,
+    listedQuantity,
+    isSameUnitAsItem,
     fieldRules,
     status,
     lotNumber,
@@ -390,34 +468,91 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
               <div className="col-md-6">
                 <TextInput
-                  id={"intakeQuantityId"}
+                  id={"intakeReceivedQuantityId"}
                   type={"number"}
-                  label={"Quantity"}
-                  placeholder={"Enter quantity"}
-                  errors={errors?.quantity}
+                  step={"any"}
+                  label={"Received Quantity"}
+                  placeholder={"Enter received quantity"}
+                  errors={errors?.receivedQuantity}
                   required={true}
-                  value={quantity}
-                  setValue={setQuantity}
+                  value={receivedQuantity}
+                  setValue={setReceivedQuantity}
                   onFocus={() => setErrors({})}
                 />
               </div>
 
               <div className="col-md-6">
-                <label htmlFor="intakeUnitOfMeasureId" className="form-label">
-                  Unit of Measure
+                <label
+                  htmlFor="intakeReceivedUnitOfMeasureId"
+                  className="form-label"
+                >
+                  Received Unit of Measure <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="intakeReceivedUnitOfMeasureId"
+                  className={`form-select ${
+                    errors?.receivedUnitOfMeasure ? "is-invalid" : ""
+                  }`}
+                  value={receivedUnitOfMeasure}
+                  onChange={(e) => {
+                    setReceivedUnitOfMeasure(e.target.value);
+                    setErrors({});
+                  }}
+                >
+                  {UNIT_OF_MEASURE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {errors?.receivedUnitOfMeasure && (
+                  <div className="invalid-feedback">
+                    {errors.receivedUnitOfMeasure}
+                  </div>
+                )}
+              </div>
+
+              <div className="col-md-6">
+                <TextInput
+                  id={"intakeListedQuantityId"}
+                  type={"number"}
+                  step={"any"}
+                  label={
+                    isSameUnitAsItem
+                      ? "Listed Quantity (Auto-matched)"
+                      : "Listed Quantity *"
+                  }
+                  placeholder={"Enter listed quantity"}
+                  errors={errors?.listedQuantity}
+                  required={!isSameUnitAsItem}
+                  disabled={isSameUnitAsItem}
+                  value={listedQuantity}
+                  setValue={setListedQuantity}
+                  onFocus={() => setErrors({})}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label
+                  htmlFor="intakeListedUnitOfMeasureId"
+                  className="form-label"
+                >
+                  Listed Unit of Measure
                 </label>
                 <input
-                  id="intakeUnitOfMeasureId"
+                  id="intakeListedUnitOfMeasureId"
                   type="text"
                   readOnly
                   disabled
                   className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
-                    errors?.unitOfMeasure ? "is-invalid" : ""
+                    errors?.listedUnitOfMeasure ? "is-invalid" : ""
                   }`}
-                  value={unitOfMeasure}
+                  value={listedUnitOfMeasure}
                 />
-                {errors?.unitOfMeasure && (
-                  <div className="invalid-feedback">{errors.unitOfMeasure}</div>
+                {errors?.listedUnitOfMeasure && (
+                  <div className="invalid-feedback">
+                    {errors.listedUnitOfMeasure}
+                  </div>
                 )}
               </div>
 

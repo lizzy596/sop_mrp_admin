@@ -1,5 +1,12 @@
 import React from "react";
 
+const formatDateInput = (value) => {
+  if (!value) {
+    return "";
+  }
+  return String(value).slice(0, 10);
+};
+
 const formatCreatedAt = (value) => {
   if (!value) {
     return "";
@@ -9,6 +16,19 @@ const formatCreatedAt = (value) => {
 };
 
 const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
+  const receivedQuantity =
+    data?.receivedQuantity !== undefined && data?.receivedQuantity !== null
+      ? data.receivedQuantity
+      : data?.quantity ?? "";
+  const receivedUnitOfMeasure =
+    data?.receivedUnitOfMeasure || data?.unitOfMeasure || "";
+  const listedQuantity =
+    data?.listedQuantity !== undefined && data?.listedQuantity !== null
+      ? data.listedQuantity
+      : data?.quantity ?? "";
+  const listedUnitOfMeasure =
+    data?.listedUnitOfMeasure || data?.unitOfMeasure || "";
+
   return (
     <div
       className={`modal fade ${isOpen ? "show" : ""}`}
@@ -58,27 +78,59 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="intakeQuantity" className="form-label">
-                  Quantity
+                <label htmlFor="intakeReceivedQuantity" className="form-label">
+                  Received Quantity
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="intakeQuantity"
-                  value={data?.quantity ?? ""}
+                  id="intakeReceivedQuantity"
+                  value={receivedQuantity}
                   readOnly
                   disabled
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="intakeUnitOfMeasure" className="form-label">
-                  Unit of Measure
+                <label
+                  htmlFor="intakeReceivedUnitOfMeasure"
+                  className="form-label"
+                >
+                  Received Unit of Measure
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="intakeUnitOfMeasure"
-                  value={data?.unitOfMeasure ?? ""}
+                  id="intakeReceivedUnitOfMeasure"
+                  value={receivedUnitOfMeasure}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeListedQuantity" className="form-label">
+                  Listed Quantity
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeListedQuantity"
+                  value={listedQuantity}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label
+                  htmlFor="intakeListedUnitOfMeasure"
+                  className="form-label"
+                >
+                  Listed Unit of Measure
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeListedUnitOfMeasure"
+                  value={listedUnitOfMeasure}
                   readOnly
                   disabled
                 />
@@ -117,7 +169,7 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   type="text"
                   className="form-control"
                   id="intakeExpirationDate"
-                  value={data?.expirationDate || "N/A"}
+                  value={formatDateInput(data?.expirationDate) || "N/A"}
                   readOnly
                   disabled
                 />
@@ -140,19 +192,6 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                 />
               </div>
               <div className="col-md-12">
-                <label htmlFor="intakeCreatedAt" className="form-label">
-                  Created At
-                </label>
-                <input
-                  type="text"
-                  className="form-control"
-                  id="intakeCreatedAt"
-                  value={formatCreatedAt(data?.createdAt)}
-                  readOnly
-                  disabled
-                />
-              </div>
-              <div className="col-md-12">
                 <label htmlFor="intakeDescription" className="form-label">
                   Description
                 </label>
@@ -160,7 +199,7 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   type="text"
                   className="form-control"
                   id="intakeDescription"
-                  value={data?.description || "No description provided"}
+                  value={data?.description || "N/A"}
                   readOnly
                   disabled
                 />
@@ -173,7 +212,20 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   rows="2"
                   className="form-control"
                   id="intakeNotes"
-                  value={data?.notes || "No notes provided"}
+                  value={data?.notes || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-12">
+                <label htmlFor="intakeCreatedAt" className="form-label">
+                  Created At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeCreatedAt"
+                  value={formatCreatedAt(data?.createdAt) || "N/A"}
                   readOnly
                   disabled
                 />
@@ -183,8 +235,8 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
           <div className="modal-footer">
             <button
               type="button"
-              className="btn btn-primary"
-              onClick={() => toggle()}
+              className="btn btn-secondary"
+              onClick={toggle}
             >
               Close
             </button>

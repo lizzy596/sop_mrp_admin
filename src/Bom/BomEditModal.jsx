@@ -1,68 +1,271 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import BomItem from "./BomItem";
 import bomService from "./bom.service";
+import itemService from "../Item/item.service";
+
+const ALLOWED_PARENT_ITEM_TYPES = new Set(["COMPONENT", "FINAL"]);
+
+const extractItemsList = (response) => {
+  const payload = response?.data ?? response;
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (Array.isArray(payload?.results)) {
+    return payload.results;
+  }
+  if (Array.isArray(payload?.content)) {
+    return payload.content;
+  }
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+  if (Array.isArray(payload?.items)) {
+    return payload.items;
+  }
+  return [];
+};
+
+const getItemType = (item) =>
+  String(item?.itemType ?? item?.item_type ?? item?.type ?? "").toUpperCase();
+
+const getItemUom = (item) =>
+  item?.unitOfMeasure ?? item?.unit_of_measure ?? item?.uom ?? "";
+
+const buildCreateBomItemDto = (parentItemId, item) => {
+  const dto = {
+    parentItemId: Number(parentItemId),
+    childItemId: Number(item.childItemId),
+    quantity: Number(item.quantity),
+  };
+
+  const uom = getItemUom(item);
+  if (uom) {
+    dto.unitOfMeasure = uom;
+  }
+
+  return dto;
+};
 
 const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
+  const nextTempIdRef = useRef(1);
+  const [parentItemId, setParentItemId] = useState("");
   const [parentItemNumber, setParentItemNumber] = useState("");
+  const [parentItemOptions, setParentItemOptions] = useState([]);
+  const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [components, setComponents] = useState([]);
+  const [removedComponents, setRemovedComponents] = useState([]);
   const [error, setError] = useState("");
 
-  // Sync incoming data when modal opens
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    let active = true;
+    const loadParentItems = async () => {
+      setIsLoadingItems(true);
+      try {
+        const res = await itemService.getAllItems({
+          page: 1,
+          size: 1000,
+          itemType: "COMPONENT,FINAL",
+          sortBy: "itemNumber",
+          sortDir: "asc",
+        });
+        if (!active) {
+          return;
+        }
+        const allItems = extractItemsList(res);
+        const eligibleItems = allItems.filter((item) =>
+          ALLOWED_PARENT_ITEM_TYPES.has(getItemType(item))
+        );
+        setParentItemOptions(eligibleItems);
+      } catch (err) {
+        console.error("Failed to load parent items for BOM:", err);
+        if (active) {
+          setParentItemOptions([]);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingItems(false);
+        }
+      }
+    };
+
+    loadParentItems();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (data) {
-      setParentItemNumber(data?.bom?.productNumber || "");
-      // Map existing items to local state format
+      const initialId = data?.bom?.itemId ?? data?.parentItemId ?? "";
+      setParentItemId(
+        initialId !== "" && initialId !== null ? String(initialId) : ""
+      );
+      setParentItemNumber(
+        data?.bom?.itemNumber || data?.bom?.productNumber || ""
+      );
       setComponents(
         data?.items?.map((item, index) => ({
-          id: item.id || index,
-          childItemNumber: item.childItemNumber,
+          id: item.id ?? `existing-${index}`,
+          bomItemId: item.id ?? null,
+          childItemId: item.childItemId ?? "",
+          childItemNumber: item.childItemNumber || "",
+          unitOfMeasure: getItemUom(item),
           quantity: item.quantity,
-          isExisting: true,
+          isExisting: Boolean(item.id),
         })) || []
       );
+      setRemovedComponents([]);
+      setError("");
     } else {
+      setParentItemId("");
       setParentItemNumber("");
       setComponents([]);
+      setRemovedComponents([]);
+      setError("");
     }
   }, [data, isOpen]);
 
-  // Add a new empty component row
+  const isEditingExistingBom = Boolean(data?.bom?.itemId || data?.bom?.id);
+
+  const hasCurrentParentInOptions = useMemo(() => {
+    if (!parentItemId) {
+      return true;
+    }
+    return parentItemOptions.some(
+      (item) => String(item?.id) === String(parentItemId)
+    );
+  }, [parentItemId, parentItemOptions]);
+
+  const handleParentItemChange = (e) => {
+    const selectedId = e.target.value;
+    setParentItemId(selectedId);
+    const matched = parentItemOptions.find(
+      (item) => String(item?.id) === String(selectedId)
+    );
+    setParentItemNumber(matched?.itemNumber || "");
+    setError("");
+  };
+
   const handleAddComponent = () => {
-    setComponents([
-      ...components,
-      { id: Date.now(), childItemNumber: "", quantity: 1, isExisting: false },
+    const tempId = `new-${nextTempIdRef.current++}`;
+    setComponents((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        bomItemId: null,
+        childItemId: "",
+        childItemNumber: "",
+        unitOfMeasure: "",
+        quantity: 1,
+        isExisting: false,
+      },
     ]);
   };
 
-  // Handle changes in item inputs
-  const handleItemChange = (id, field, value) => {
-    setComponents(
-      components.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      )
+  const handleItemChange = (id, fieldOrPatch, value) => {
+    setComponents((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        if (typeof fieldOrPatch === "object" && fieldOrPatch !== null) {
+          return { ...item, ...fieldOrPatch };
+        }
+        return { ...item, [fieldOrPatch]: value };
+      })
     );
   };
 
-  // Handle removing a component (setting quantity to 0 for backend or filtering out)
   const handleRemoveComponent = (id) => {
-    setComponents(components.filter((item) => item.id !== id));
+    setComponents((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.isExisting && target.bomItemId) {
+        setRemovedComponents((removed) =>
+          removed.includes(target.bomItemId)
+            ? removed
+            : [...removed, target.bomItemId]
+        );
+      }
+      return prev.filter((item) => item.id !== id);
+    });
   };
 
   const onSubmitForm = async (e) => {
     e.preventDefault();
-    try {
-      const payload = {
-        parentItemNumber,
-        items: components.map(({ childItemNumber, quantity }) => ({
-          childItemNumber,
-          quantity: Number(quantity),
-        })),
-      };
+    setError("");
 
-      // Call your batch update or create service method here
-      await bomService.updateBomItemsBatch(payload);
-      handleSubmit(); // Refresh parent table data
-      toggle(); // Close modal
+    if (!parentItemId || Number(parentItemId) <= 0) {
+      setError(
+        "Please select a product (COMPONENT or FINAL item) for this BOM."
+      );
+      return;
+    }
+
+    for (let i = 0; i < components.length; i++) {
+      if (!components[i].childItemId || Number(components[i].childItemId) <= 0) {
+        setError(`Row ${i + 1}: Valid Child Item ID is required.`);
+        return;
+      }
+      if (components[i].quantity === "" || Number(components[i].quantity) <= 0) {
+        setError(`Row ${i + 1}: Quantity must be greater than 0.`);
+        return;
+      }
+    }
+
+    try {
+      const parentIdNum = Number(parentItemId);
+
+      // 1. Delete removed existing BOM items
+      await Promise.all(
+        removedComponents.map((bomItemId) => bomService.deleteBomItem(bomItemId))
+      );
+
+      // 2. Update existing BOM items
+      const existingItems = components.filter(
+        (item) => item.isExisting && item.bomItemId
+      );
+      await Promise.all(
+        existingItems.map((item) =>
+          bomService.updateBomItem(item.bomItemId, {
+            parentItemId: parentIdNum,
+            childItemId: Number(item.childItemId),
+            quantity: Number(item.quantity),
+          })
+        )
+      );
+
+      // 3. When creating a new BOM, create the BOM header first
+      if (!isEditingExistingBom) {
+        const selectedParent = parentItemOptions.find(
+          (item) => String(item?.id) === String(parentItemId)
+        );
+        await bomService.createBom({
+          itemId: parentIdNum,
+          itemDescription:
+            selectedParent?.description || parentItemNumber || "",
+        });
+      }
+
+      // 4. Create newly added BOM items only if component rows were entered
+      const newItems = components.filter((item) => !item.isExisting);
+      if (newItems.length > 0) {
+        const formattedNewItems = newItems.map((item) =>
+          buildCreateBomItemDto(parentIdNum, item)
+        );
+
+        if (formattedNewItems.length === 1) {
+          await bomService.createBomItem(formattedNewItems[0]);
+        } else {
+          await bomService.createBomItemsBatch({
+            items: formattedNewItems,
+          });
+        }
+      }
+
+      handleSubmit?.();
+      toggle?.();
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to save BOM items");
     }
@@ -80,7 +283,10 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         <div className="modal-content">
           <form onSubmit={onSubmitForm}>
             <div className="modal-header">
-              <h5 className="modal-title">{title || "Edit BOM Items"}:{parentItemNumber}</h5>
+              <h5 className="modal-title">
+                {title || "Edit BOM Items"}
+                {parentItemNumber ? `: ${parentItemNumber}` : ""}
+              </h5>
               <button
                 type="button"
                 className="btn-close"
@@ -91,19 +297,51 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
             <div className="modal-body">
               {error && <div className="alert alert-danger">{error}</div>}
 
+              <div className="mb-4">
+                <label htmlFor="bomParentItemSelect" className="form-label">
+                  Product / Parent Item (COMPONENT or FINAL){" "}
+                  <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="bomParentItemSelect"
+                  className="form-select"
+                  value={parentItemId}
+                  disabled={isLoadingItems || isEditingExistingBom}
+                  onChange={handleParentItemChange}
+                >
+                  <option value="">
+                    {isLoadingItems
+                      ? "Loading items..."
+                      : "Select a COMPONENT or FINAL item"}
+                  </option>
+                  {!hasCurrentParentInOptions && (
+                    <option value={parentItemId}>
+                      {parentItemNumber || `Item #${parentItemId}`}
+                    </option>
+                  )}
+                  {parentItemOptions.map((item) => {
+                    const type = getItemType(item);
+                    return (
+                      <option key={item.id} value={String(item.id)}>
+                        {item.itemNumber} ({type})
+                        {item.description ? ` - ${item.description}` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
 
-
-           <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
-  <h6 className="m-0">BOM Components</h6>
-  <button
-    type="button"
-    style={{ borderWidth: '2px', fontWeight: '600' }}
-    className="btn btn-sm btn-outline-success"
-    onClick={handleAddComponent}
-  >
-    <i className="bi bi-plus"></i> Add Component
-  </button>
-</div>
+              <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
+                <h6 className="m-0">BOM Components</h6>
+                <button
+                  type="button"
+                  style={{ borderWidth: "2px", fontWeight: "600" }}
+                  className="btn btn-sm btn-outline-success"
+                  onClick={handleAddComponent}
+                >
+                  <i className="bi bi-plus"></i> Add Component
+                </button>
+              </div>
 
               {components.length > 0 ? (
                 components.map((item) => (
@@ -116,12 +354,19 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   />
                 ))
               ) : (
-                <p className="text-muted">No components added yet. Click 'Add Component' to start.</p>
+                <p className="text-muted">
+                  No components added yet. Click &apos;Add Component&apos; to
+                  start.
+                </p>
               )}
             </div>
 
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={toggle}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={toggle}
+              >
                 Cancel
               </button>
               <button type="submit" className="btn btn-primary">
@@ -136,171 +381,3 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 };
 
 export default BomEditModal;
-
-
-
-
-// import React, { useState, useCallback, useEffect } from "react";
-// import { TextInput } from "../shared/components/InputComponents";
-// import bomService from "./bom.service"; // Assumes your service methods are defined here
-
-// const BomEditModal = ({ isOpen, toggle, parentItem, handleSubmit, title }) => {
-//   const [errors, setErrors] = useState({});
-//   const [components, setComponents] = useState([{ childItemId: "", quantity: "" }]);
-
-//   // Reset or initialize rows when modal opens/closes or parent changes
-//   useEffect(() => {
-//     if (isOpen) {
-//       setComponents([{ childItemId: "", quantity: "" }]);
-//       setErrors({});
-//     }
-//   }, [isOpen, parentItem]);
-
-//   const closeModal = useCallback(() => {
-//     toggle();
-//     setComponents([{ childItemId: "", quantity: "" }]);
-//     setErrors({});
-//   }, [toggle]);
-
-//   const handleAddComponent = () => {
-//     setComponents((prev) => [...prev, { childItemId: "", quantity: "" }]);
-//   };
-
-//   const handleRemoveComponent = (index) => {
-//     setComponents((prev) => prev.filter((_, i) => i !== index));
-//   };
-
-//   const handleComponentChange = (index, field, value) => {
-//     setComponents((prev) => {
-//       const updated = [...prev];
-//       updated[index][field] = value;
-//       return updated;
-//     });
-//     setErrors({});
-//   };
-
-//   const handleSaveBom = useCallback(async () => {
-//     // Basic client-side validation
-//     for (let i = 0; i < components.length; i++) {
-//       if (!components[i].childItemId || !components[i].quantity) {
-//         return setErrors({ general: `Row ${i + 1}: Child Item ID and Quantity are required.` });
-//       }
-//     }
-
-//     const payload = {
-//       parentItemId: parentItem?.id,
-//       components: components.map((c) => ({
-//         childItemId: Number(c.childItemId),
-//         quantity: Number(c.quantity),
-//       })),
-//     };
-
-//     try {
-//       const res = await bomService.createBatchBoms(payload);
-
-//       if (res?.isError) {
-//         return setErrors({ general: res?.data?.message || "An error occurred while saving BOM." });
-//       }
-
-//       handleSubmit();
-//       closeModal();
-//     } catch (error) {
-//       console.error(error.message);
-//       setErrors({ general: error.message || "Failed to save BOM records." });
-//     }
-//   }, [components, parentItem, handleSubmit, closeModal]);
-
-//   return (
-//     <div
-//       className={`modal fade ${isOpen ? "show" : ""}`}
-//       tabIndex="-1"
-//       style={{ display: isOpen ? "block" : "none" }}
-//     >
-//       <div className="modal-dialog modal-lg">
-//         <div className="modal-content">
-//           <div className="modal-header">
-//             <h5 className="modal-title">
-//               {title} {parentItem?.bomNumber ? `for ${parentItem.bomNumber}` : ""}
-//             </h5>
-//             <button
-//               type="button"
-//               className="btn-close"
-//               data-bs-dismiss="modal"
-//               aria-label="Close"
-//               onClick={closeModal}
-//             ></button>
-//           </div>
-//           <div className="modal-body">
-//             {errors?.general && (
-//               <div className="alert alert-danger" role="alert">
-//                 {errors.general}
-//               </div>
-//             )}
-//             <form className="row g-3" onSubmit={(e) => e.preventDefault()}>
-//               <div className="col-md-12 mb-2">
-//                 <label className="form-label fw-bold">Input Components (Child Parts)</label>
-//               </div>
-
-//               {components.map((comp, index) => (
-//                 <div key={index} className="row g-2 align-boms-center mb-2 border-bottom pb-2">
-//                   <div className="col-md-6">
-//                     <TextInput
-//                       id={`childItemId-${index}`}
-//                       label={index === 0 ? "Child Item ID" : ""}
-//                       placeholder="Enter child bom ID"
-//                       value={comp.childItemId}
-//                       setValue={(val) => handleComponentChange(index, "childItemId", val)}
-//                       required={true}
-//                     />
-//                   </div>
-//                   <div className="col-md-4">
-//                     <TextInput
-//                       id={`quantity-${index}`}
-//                       type="number"
-//                       label={index === 0 ? "Quantity" : ""}
-//                       placeholder="Quantity"
-//                       value={comp.quantity}
-//                       setValue={(val) => handleComponentChange(index, "quantity", val)}
-//                       required={true}
-//                     />
-//                   </div>
-//                   <div className="col-md-2 text-end">
-//                     {components.length > 1 && (
-//                       <button
-//                         type="button"
-//                         className="btn btn-outline-danger btn-sm mt-4"
-//                         onClick={() => handleRemoveComponent(index)}
-//                       >
-//                         Remove
-//                       </button>
-//                     )}
-//                   </div>
-//                 </div>
-//               ))}
-
-//               <div className="col-md-12 mt-2">
-//                 <button
-//                   type="button"
-//                   className="btn btn-secondary btn-sm"
-//                   onClick={handleAddComponent}
-//                 >
-//                   + Add Component
-//                 </button>
-//               </div>
-//             </form>
-//           </div>
-//           <div className="modal-footer">
-//             <button type="button" className="btn btn-primary" onClick={handleSaveBom}>
-//               Save BOM
-//             </button>
-//             <button type="button" className="btn btn-danger" onClick={closeModal}>
-//               Close
-//             </button>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default BomEditModal;

@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import useEditModal from "../shared/hooks/useEditModal";
 import useDataModal from "../shared/hooks/useDataModal";
 import useTableData from "../shared/hooks/useTableData";
@@ -10,8 +10,13 @@ import itemIntakeColumns from "./itemIntake.table";
 import ItemIntakeModal from "./ItemIntakeModal";
 import ItemIntakeEditModal from "./ItemIntakeEditModal";
 
+const ALLOWED_MANAGE_ROLES = new Set(["admin", "systemAdmin", "support"]);
+
 const ItemIntakeView = () => {
   const { role } = authService.userValue || {};
+  const canManageIntakes = ALLOWED_MANAGE_ROLES.has(role);
+  const [actionError, setActionError] = useState(null);
+
   const {
     data,
     page,
@@ -25,61 +30,107 @@ const ItemIntakeView = () => {
     refetch,
   } = useTableData("item_intake", itemIntakeService.getAllItemIntakes);
 
+  const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
+  const {
+    selectedEditItem,
+    setSelectedEditItem,
+    isEditOpen,
+    setIsEditOpen,
+  } = useEditModal();
+
+  const handleToggleViewModal = useCallback(() => {
+    setIsOpen((prev) => !prev);
+  }, [setIsOpen]);
+
+  const handleToggleEditModal = useCallback(() => {
+    setIsEditOpen((prev) => !prev);
+  }, [setIsEditOpen]);
+
+  const handleOpenCreateModal = useCallback(() => {
+    setActionError(null);
+    setSelectedEditItem(null);
+    setIsEditOpen(true);
+  }, [setSelectedEditItem, setIsEditOpen]);
+
   const deleteById = useCallback(
     async (id) => {
+      setActionError(null);
       try {
-        await itemIntakeService.deleteItemIntake(id);
-        refetch();
+        const res = await itemIntakeService.deleteItemIntake(id);
+        if (res?.isError) {
+          setActionError(res?.data?.message || "Failed to delete item intake.");
+          return;
+        }
+        await refetch();
       } catch (error) {
         console.error("Failed to delete item intake:", error);
+        setActionError(error?.message || "Failed to delete item intake.");
       }
     },
     [refetch]
   );
 
-  const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
-  const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = useEditModal();
-
   const handleRefreshQuery = useCallback(() => {
+    setActionError(null);
     refetch();
   }, [refetch]);
 
+  const tableColumns = useMemo(
+    () =>
+      itemIntakeColumns(
+        setSelectedItem,
+        deleteById,
+        setSelectedEditItem,
+        setIsEditOpen
+      ),
+    [setSelectedItem, deleteById, setSelectedEditItem, setIsEditOpen]
+  );
+
+  const searchContextValue = useMemo(
+    () => ({
+      data,
+      limit,
+      setLimit,
+      page,
+      setPage,
+      isLoading,
+      setSortBy,
+      search,
+      setSearch,
+      isSearch: true,
+    }),
+    [data, limit, setLimit, page, setPage, isLoading, setSortBy, search, setSearch]
+  );
+
   return (
-    <SearchDataProvider
-      value={{
-        data,
-        limit,
-        setLimit,
-        page,
-        setPage,
-        isLoading,
-        setSortBy,
-        search,
-        setSearch,
-        isSearch: true,
-      }}
-    >
+    <SearchDataProvider value={searchContextValue}>
       <div className="container p-0 ms-5 mt-5">
         <div className="row">
           <div className="col-11">
-            <DataTableCard
-              title={"Item Intake"}
-              columns={itemIntakeColumns(
-                setSelectedItem,
-                deleteById,
-                setSelectedEditItem,
-                setIsEditOpen
-              )}
-            />
-            {(role === "admin" || role === "systemAdmin" || role === "support") && (
+            {actionError && (
+              <div
+                className="alert alert-danger alert-dismissible fade show mb-3"
+                role="alert"
+              >
+                {actionError}
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Close"
+                  onClick={() => setActionError(null)}
+                ></button>
+              </div>
+            )}
+
+            <DataTableCard title={"Item Intake"} columns={tableColumns} />
+
+            {canManageIntakes && (
               <div className="row mt-4">
                 <div className="col">
                   <button
+                    type="button"
                     className="btn btn-primary"
-                    onClick={() => {
-                      setSelectedEditItem(null);
-                      setIsEditOpen(true);
-                    }}
+                    onClick={handleOpenCreateModal}
                   >
                     Add Item Intake
                   </button>
@@ -91,14 +142,14 @@ const ItemIntakeView = () => {
 
         <ItemIntakeModal
           isOpen={isOpen}
-          toggle={() => setIsOpen((prev) => !prev)}
+          toggle={handleToggleViewModal}
           data={selectedItem}
           title={"Item Intake"}
         />
 
         <ItemIntakeEditModal
           isOpen={isEditOpen}
-          toggle={() => setIsEditOpen((prev) => !prev)}
+          toggle={handleToggleEditModal}
           data={selectedEditItem}
           handleSubmit={handleRefreshQuery}
           title={selectedEditItem ? "Edit Item Intake" : "Add Item Intake"}

@@ -27,18 +27,26 @@ const normalizeNullableNumber = (value, originalValue) => {
 
 const createItemIntakeSchema = object({
   itemNumber: string().trim().required("Item number is required"),
-  quantity: number()
+  receivedQuantity: number()
     .transform((value, originalValue) =>
       originalValue === "" || originalValue === null ? undefined : value
     )
-    .typeError("Quantity must be a number")
-    .integer("Quantity must be a whole number")
-    .min(1, "Quantity must be at least 1")
-    .required("Quantity is required"),
-  unitOfMeasure: string()
-    .oneOf(UOM_VALUES, "Invalid unit of measure")
-    .required("Unit of measure is required")
+    .typeError("Received quantity must be a number")
+    .positive("Received quantity must be greater than 0")
+    .required("Received quantity is required"),
+  receivedUnitOfMeasure: string()
+    .oneOf(UOM_VALUES, "Invalid received unit of measure")
+    .required("Received unit of measure is required")
     .default(DEFAULT_UNIT_OF_MEASURE),
+  listedQuantity: number()
+    .transform(normalizeNullableNumber)
+    .typeError("Listed quantity must be a number")
+    .positive("Listed quantity must be greater than 0")
+    .nullable(),
+  listedUnitOfMeasure: string()
+    .transform(normalizeNullableString)
+    .oneOf([...UOM_VALUES, null], "Invalid listed unit of measure")
+    .nullable(),
   status: string()
     .oneOf(STATUS_VALUES, "Invalid status")
     .required("Status is required")

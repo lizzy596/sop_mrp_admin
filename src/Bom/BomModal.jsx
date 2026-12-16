@@ -1,7 +1,11 @@
 import React from "react";
-import BomItem from "./BomItem"; // Make sure the path matches your project structure
+import BomItem from "./BomItem";
 
 const BomModal = ({ isOpen, toggle, data, title }) => {
+  const bomNumber = data?.bom?.itemNumber || data?.bom?.productNumber || "";
+  const bomDescription =
+    data?.bom?.itemDescription || data?.bom?.productDescription || "";
+
   return (
     <div
       className={`modal fade ${isOpen ? "show" : ""}`}
@@ -12,7 +16,8 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">
-              {title}: {data?.bom?.productNumber ? `${data.bom.productNumber}` : ""}
+              {title}
+              {bomNumber ? `: ${bomNumber}` : ""}
             </h5>
             <button
               type="button"
@@ -22,12 +27,9 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
               onClick={toggle}
             ></button>
           </div>
-          
+
           <div className="modal-body">
-            {/* Main BOM Info Form */}
             <form className="row g-3 mb-4">
-           
-        
               <div className="col-md-6">
                 <label htmlFor="inputDescription" className="form-label">
                   Description
@@ -36,20 +38,19 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
                   type="text"
                   className="form-control"
                   id="inputDescription"
-                  placeholder={data?.bom?.productDescription || "No description provided"}
+                  value={bomDescription}
+                  placeholder="No description provided"
                   disabled
+                  readOnly
                 />
               </div>
             </form>
 
             <hr />
 
-            {/* Mapped BOM Items */}
             <h6 className="mb-3">Associated Items</h6>
             {data?.items && data.items.length > 0 ? (
-              data.items.map((item) => (
-                <BomItem key={item.id} data={item} />
-              ))
+              data.items.map((item) => <BomItem key={item.id} data={item} />)
             ) : (
               <p className="text-muted">No items found for this BOM.</p>
             )}
