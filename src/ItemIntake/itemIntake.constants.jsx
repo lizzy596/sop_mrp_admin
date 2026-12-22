@@ -6,6 +6,7 @@ export const UNIT_OF_MEASURE_OPTIONS = [
   { value: "CASE", label: "Case (CASE)" },
   { value: "PACK", label: "Pack (PACK)" },
   { value: "ROLL", label: "Roll (ROLL)" },
+  { value: "TUBE", label: "Tube (TUBE)" },
   { value: "KG", label: "Kilograms (KG)" },
   { value: "G", label: "Grams (G)" },
   { value: "LB", label: "Pounds (LB)" },
@@ -19,6 +20,8 @@ export const UNIT_OF_MEASURE_OPTIONS = [
 ];
 
 export const DEFAULT_UNIT_OF_MEASURE = "EA";
+
+export const DEFAULT_UNIT_OF_ACCOUNTING = "EA";
 
 export const INTAKE_STATUS_OPTIONS = [
   { value: "AVAILABLE", label: "Available" },

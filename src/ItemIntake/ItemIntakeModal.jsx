@@ -15,19 +15,28 @@ const formatCreatedAt = (value) => {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 };
 
+const hasValue = (value) => value !== undefined && value !== null;
+
 const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
-  const receivedQuantity =
-    data?.receivedQuantity !== undefined && data?.receivedQuantity !== null
-      ? data.receivedQuantity
-      : data?.quantity ?? "";
+  const receivedQuantity = hasValue(data?.receivedQuantity)
+    ? data.receivedQuantity
+    : data?.quantity ?? "";
   const receivedUnitOfMeasure =
     data?.receivedUnitOfMeasure || data?.unitOfMeasure || "";
-  const listedQuantity =
-    data?.listedQuantity !== undefined && data?.listedQuantity !== null
+  const consumableQuantity = hasValue(data?.consumableQuantity)
+    ? data.consumableQuantity
+    : hasValue(data?.listedQuantity)
       ? data.listedQuantity
       : data?.quantity ?? "";
-  const listedUnitOfMeasure =
-    data?.listedUnitOfMeasure || data?.unitOfMeasure || "";
+  const consumableUnitOfMeasure =
+    data?.consumableUnitOfMeasure ||
+    data?.listedUnitOfMeasure ||
+    data?.unitOfMeasure ||
+    "";
+  const accountingQuantity = hasValue(data?.accountingQuantity)
+    ? data.accountingQuantity
+    : "N/A";
+  const accountingUnitOfMeasure = data?.accountingUnitOfMeasure || "N/A";
 
   return (
     <div
@@ -107,30 +116,59 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="intakeListedQuantity" className="form-label">
-                  Listed Quantity
+                <label htmlFor="intakeConsumableQuantity" className="form-label">
+                  Consumable Quantity
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="intakeListedQuantity"
-                  value={listedQuantity}
+                  id="intakeConsumableQuantity"
+                  value={consumableQuantity}
                   readOnly
                   disabled
                 />
               </div>
               <div className="col-md-6">
                 <label
-                  htmlFor="intakeListedUnitOfMeasure"
+                  htmlFor="intakeConsumableUnitOfMeasure"
                   className="form-label"
                 >
-                  Listed Unit of Measure
+                  Consumable Unit of Measure
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="intakeListedUnitOfMeasure"
-                  value={listedUnitOfMeasure}
+                  id="intakeConsumableUnitOfMeasure"
+                  value={consumableUnitOfMeasure}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeAccountingQuantity" className="form-label">
+                  Accounting Quantity
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeAccountingQuantity"
+                  value={accountingQuantity}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label
+                  htmlFor="intakeAccountingUnitOfMeasure"
+                  className="form-label"
+                >
+                  Accounting Unit of Measure
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeAccountingUnitOfMeasure"
+                  value={accountingUnitOfMeasure}
                   readOnly
                   disabled
                 />
@@ -183,9 +221,7 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   className="form-control"
                   id="intakeReceivedBy"
                   value={
-                    data?.receivedBy !== undefined && data?.receivedBy !== null
-                      ? `#${data.receivedBy}`
-                      : "N/A"
+                    hasValue(data?.receivedBy) ? `#${data.receivedBy}` : "N/A"
                   }
                   readOnly
                   disabled

@@ -25,7 +25,7 @@ const normalizeNullableNumber = (value, originalValue) => {
   return value;
 };
 
-const createItemIntakeSchema = object({
+const itemIntakeSchema = object({
   itemNumber: string().trim().required("Item number is required"),
   receivedQuantity: number()
     .transform((value, originalValue) =>
@@ -38,14 +38,23 @@ const createItemIntakeSchema = object({
     .oneOf(UOM_VALUES, "Invalid received unit of measure")
     .required("Received unit of measure is required")
     .default(DEFAULT_UNIT_OF_MEASURE),
-  listedQuantity: number()
+  consumableQuantity: number()
     .transform(normalizeNullableNumber)
-    .typeError("Listed quantity must be a number")
-    .positive("Listed quantity must be greater than 0")
+    .typeError("Consumable quantity must be a number")
+    .positive("Consumable quantity must be greater than 0")
     .nullable(),
-  listedUnitOfMeasure: string()
+  consumableUnitOfMeasure: string()
     .transform(normalizeNullableString)
-    .oneOf([...UOM_VALUES, null], "Invalid listed unit of measure")
+    .oneOf([...UOM_VALUES, null], "Invalid consumable unit of measure")
+    .nullable(),
+  accountingQuantity: number()
+    .transform(normalizeNullableNumber)
+    .typeError("Accounting quantity must be a number")
+    .positive("Accounting quantity must be greater than 0")
+    .nullable(),
+  accountingUnitOfMeasure: string()
+    .transform(normalizeNullableString)
+    .oneOf([...UOM_VALUES, null], "Invalid accounting unit of measure")
     .nullable(),
   status: string()
     .oneOf(STATUS_VALUES, "Invalid status")
@@ -67,12 +76,31 @@ const createItemIntakeSchema = object({
     .integer("Received by must be an integer")
     .positive("Received by must be positive")
     .nullable(),
-});
+}).test(
+  "accounting-pair",
+  "Provide both accounting quantity and accounting unit of measure, or leave both blank",
+  (values, ctx) => {
+    if (!values) {
+      return true;
+    }
+    const hasQty = values.accountingQuantity !== null && values.accountingQuantity !== undefined;
+    const hasUom = Boolean(values.accountingUnitOfMeasure);
+    if (hasQty === hasUom) {
+      return true;
+    }
+    const message =
+      "Provide both accounting quantity and accounting unit of measure, or leave both blank";
+    return ctx.createError({
+      path: hasQty ? "accountingUnitOfMeasure" : "accountingQuantity",
+      message,
+    });
+  }
+);
 
 export const createItemIntakeValidate = (obj) => {
-  return validate(createItemIntakeSchema, obj);
+  return validate(itemIntakeSchema, obj);
 };
 
 export const updateItemIntakeValidate = (obj) => {
-  return validate(createItemIntakeSchema, obj);
+  return validate(itemIntakeSchema, obj);
 };

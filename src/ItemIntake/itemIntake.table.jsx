@@ -8,23 +8,24 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
 };
 
+const hasValue = (value) => value !== undefined && value !== null;
+
 const resolveReceivedDisplay = (row) => {
-  const qty =
-    row?.receivedQuantity !== undefined && row?.receivedQuantity !== null
-      ? row.receivedQuantity
-      : row?.quantity ?? 0;
+  const qty = hasValue(row?.receivedQuantity) ? row.receivedQuantity : row?.quantity ?? 0;
   const uom = row?.receivedUnitOfMeasure || row?.unitOfMeasure || "EA";
   return `${qty} / ${uom}`;
 };
 
-const resolveListedDisplay = (row) => {
-  const qty =
-    row?.listedQuantity !== undefined && row?.listedQuantity !== null
+const resolveConsumableDisplay = (row) => {
+  const qty = hasValue(row?.consumableQuantity)
+    ? row.consumableQuantity
+    : hasValue(row?.listedQuantity)
       ? row.listedQuantity
-      : row?.receivedQuantity !== undefined && row?.receivedQuantity !== null
+      : hasValue(row?.receivedQuantity)
         ? row.receivedQuantity
         : row?.quantity ?? 0;
   const uom =
+    row?.consumableUnitOfMeasure ||
     row?.listedUnitOfMeasure ||
     row?.receivedUnitOfMeasure ||
     row?.unitOfMeasure ||
@@ -32,8 +33,17 @@ const resolveListedDisplay = (row) => {
   return `${qty} / ${uom}`;
 };
 
+const resolveAccountingDisplay = (row) => {
+  const hasQty = hasValue(row?.accountingQuantity);
+  const uom = row?.accountingUnitOfMeasure;
+  if (!hasQty && !uom) {
+    return "-";
+  }
+  return `${hasQty ? row.accountingQuantity : "-"} / ${uom || "-"}`;
+};
+
 const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOpen) => {
-  const { role } = authService.userValue || {};
+  const role = authService.userValue?.role;
 
   return [
     {
@@ -53,11 +63,20 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
       sortable: true,
     },
     {
-      name: "Listed",
-      field: "listed_quantity",
-      width: "135px",
+      name: "Consumable",
+      field: "consumable_quantity",
+      width: "145px",
       selector: (row) => (
-        <span className="name-text">{resolveListedDisplay(row)}</span>
+        <span className="name-text">{resolveConsumableDisplay(row)}</span>
+      ),
+      sortable: true,
+    },
+    {
+      name: "Accounting",
+      field: "accounting_quantity",
+      width: "145px",
+      selector: (row) => (
+        <span className="name-text">{resolveAccountingDisplay(row)}</span>
       ),
       sortable: true,
     },

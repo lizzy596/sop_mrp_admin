@@ -13,7 +13,7 @@ import ItemIntakeEditModal from "./ItemIntakeEditModal";
 const ALLOWED_MANAGE_ROLES = new Set(["admin", "systemAdmin", "support"]);
 
 const ItemIntakeView = () => {
-  const { role } = authService.userValue || {};
+  const role = authService.userValue?.role;
   const canManageIntakes = ALLOWED_MANAGE_ROLES.has(role);
   const [actionError, setActionError] = useState(null);
 
