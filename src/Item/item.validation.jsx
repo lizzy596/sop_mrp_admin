@@ -11,6 +11,7 @@ const UNIT_OF_MEASURE_VALUES = [
   "CASE",
   "PACK",
   "ROLL",
+  "TUBE",
   "KG",
   "G",
   "LB",
@@ -37,6 +38,7 @@ const createItemSchema = object({
     .required()
     .default(5),
   unitOfMeasure: string().oneOf(UNIT_OF_MEASURE_VALUES).required().default("EA"),
+  unitOfAccounting: string().oneOf(UNIT_OF_MEASURE_VALUES).required().default("EA"),
   description: string().nullable(),
 });
 

@@ -100,6 +100,19 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                 />
               </div>
               <div className="col-md-6">
+                <label htmlFor="inputUnitOfAccounting" className="form-label">
+                  Unit of Accounting
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputUnitOfAccounting"
+                  value={data?.unitOfAccounting ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
                 <label htmlFor="inputHasExpiry" className="form-label">
                   Has Expiry
                 </label>

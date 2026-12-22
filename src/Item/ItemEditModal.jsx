@@ -2,41 +2,20 @@ import React, { useState, useCallback, useEffect } from "react";
 import { TextInput } from "../shared/components/InputComponents";
 import { createItemValidate } from "./item.validation";
 import itemService from "./item.service";
-import { ITEM_TYPES, DEFAULT_ITEM_TYPE } from "./item.constants";
-
-const TRACKED_BY_OPTIONS = [
-  { value: "UNTRACKED", label: "Untracked" },
-  { value: "LOT", label: "Lot" },
-  { value: "SERIAL", label: "Serial" },
-];
-
-const UNIT_OF_MEASURE_OPTIONS = [
-  "EA",
-  "PCS",
-  "SET",
-  "BOX",
-  "CASE",
-  "PACK",
-  "ROLL",
-  "KG",
-  "G",
-  "LB",
-  "OZ",
-  "L",
-  "ML",
-  "M",
-  "CM",
-  "FT",
-  "IN",
-];
-
-const DEFAULT_TRACKED_BY = "UNTRACKED";
-const DEFAULT_HAS_EXPIRY = null;
-const DEFAULT_SAFETY_STOCK = 5;
-const DEFAULT_UNIT_OF_MEASURE = "EA";
+import {
+  ITEM_TYPES,
+  DEFAULT_ITEM_TYPE,
+  TRACKED_BY_OPTIONS,
+  DEFAULT_TRACKED_BY,
+  UNIT_OF_MEASURE_OPTIONS,
+  DEFAULT_UNIT_OF_MEASURE,
+  DEFAULT_UNIT_OF_ACCOUNTING,
+  DEFAULT_HAS_EXPIRY,
+  DEFAULT_SAFETY_STOCK,
+} from "./item.constants";
 
 const LOCKED_FIELDS_MESSAGE =
-  "Unit of Measure, Tracked By, and Has Expiry Date can no longer be updated once item intake records exist.";
+  "Unit of Measure, Unit of Accounting, Tracked By, and Has Expiry Date can no longer be updated once item intake records exist.";
 
 const toHasExpiryChoice = (value) => {
   if (value === true || value === "YES") {
@@ -53,9 +32,12 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [itemNumber, setItemNumber] = useState("");
   const [itemType, setItemType] = useState(DEFAULT_ITEM_TYPE);
   const [trackedBy, setTrackedBy] = useState(DEFAULT_TRACKED_BY);
-  const [hasExpiry, setHasExpiry] = useState(DEFAULT_HAS_EXPIRY);
+  const [hasExpiry, setHasExpiry] = useState(
+    DEFAULT_HAS_EXPIRY === null ? null : DEFAULT_HAS_EXPIRY
+  );
   const [safetyStock, setSafetyStock] = useState(String(DEFAULT_SAFETY_STOCK));
   const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
+  const [unitOfAccounting, setUnitOfAccounting] = useState(DEFAULT_UNIT_OF_ACCOUNTING);
   const [description, setDescription] = useState("");
 
   const isEditing = Boolean(data?.id);
@@ -65,9 +47,10 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setItemNumber("");
     setItemType(DEFAULT_ITEM_TYPE);
     setTrackedBy(DEFAULT_TRACKED_BY);
-    setHasExpiry(DEFAULT_HAS_EXPIRY);
+    setHasExpiry(null);
     setSafetyStock(String(DEFAULT_SAFETY_STOCK));
     setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
+    setUnitOfAccounting(DEFAULT_UNIT_OF_ACCOUNTING);
     setDescription("");
     setErrors({});
   }, []);
@@ -80,7 +63,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setHasExpiry(
         data?.hasExpiry !== undefined && data?.hasExpiry !== null
           ? Boolean(data.hasExpiry)
-          : DEFAULT_HAS_EXPIRY
+          : null
       );
       setSafetyStock(
         data?.safetyStock !== undefined && data?.safetyStock !== null
@@ -88,6 +71,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           : String(DEFAULT_SAFETY_STOCK)
       );
       setUnitOfMeasure(data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE);
+      setUnitOfAccounting(data?.unitOfAccounting || DEFAULT_UNIT_OF_ACCOUNTING);
       setDescription(data?.description || "");
     } else {
       resetForm();
@@ -114,6 +98,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       hasExpiry,
       safetyStock: safetyStock === "" ? "" : Number(safetyStock),
       unitOfMeasure,
+      unitOfAccounting,
       description,
     };
 
@@ -154,6 +139,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     hasExpiry,
     safetyStock,
     unitOfMeasure,
+    unitOfAccounting,
     description,
     data,
     handleSubmit,
@@ -250,13 +236,39 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   }}
                 >
                   {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
-                    <option key={uom} value={uom}>
-                      {uom}
+                    <option key={uom.value} value={uom.value}>
+                      {uom.label}
                     </option>
                   ))}
                 </select>
                 {errors?.unitOfMeasure && (
                   <div className="invalid-feedback">{errors.unitOfMeasure}</div>
+                )}
+              </div>
+
+              {/* Unit of Accounting Dropdown */}
+              <div className="col-md-6">
+                <label htmlFor="itemUnitOfAccountingId" className="form-label">
+                  Unit of Accounting <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="itemUnitOfAccountingId"
+                  disabled={isLockedByQuantity}
+                  className={`form-select ${errors?.unitOfAccounting ? "is-invalid" : ""}`}
+                  value={unitOfAccounting}
+                  onChange={(e) => {
+                    setUnitOfAccounting(e.target.value);
+                    setErrors({});
+                  }}
+                >
+                  {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                    <option key={uom.value} value={uom.value}>
+                      {uom.label}
+                    </option>
+                  ))}
+                </select>
+                {errors?.unitOfAccounting && (
+                  <div className="invalid-feedback">{errors.unitOfAccounting}</div>
                 )}
               </div>
 
