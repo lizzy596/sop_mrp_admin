@@ -27,6 +27,12 @@ const toHasExpiryChoice = (value) => {
   return "";
 };
 
+const resolveFallbackAccountingUom = (unitOfMeasure) =>
+  DEFAULT_UNIT_OF_ACCOUNTING ||
+  unitOfMeasure ||
+  UNIT_OF_MEASURE_OPTIONS[0]?.value ||
+  "";
+
 const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
   const [itemNumber, setItemNumber] = useState("");
@@ -37,7 +43,10 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   );
   const [safetyStock, setSafetyStock] = useState(String(DEFAULT_SAFETY_STOCK));
   const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
-  const [unitOfAccounting, setUnitOfAccounting] = useState(DEFAULT_UNIT_OF_ACCOUNTING);
+  const [sameAsUnitOfMeasure, setSameAsUnitOfMeasure] = useState(true);
+  const [unitOfAccounting, setUnitOfAccounting] = useState(
+    resolveFallbackAccountingUom(DEFAULT_UNIT_OF_MEASURE)
+  );
   const [description, setDescription] = useState("");
 
   const isEditing = Boolean(data?.id);
@@ -50,13 +59,18 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setHasExpiry(null);
     setSafetyStock(String(DEFAULT_SAFETY_STOCK));
     setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
-    setUnitOfAccounting(DEFAULT_UNIT_OF_ACCOUNTING);
+    setSameAsUnitOfMeasure(true);
+    setUnitOfAccounting(resolveFallbackAccountingUom(DEFAULT_UNIT_OF_MEASURE));
     setDescription("");
     setErrors({});
   }, []);
 
   useEffect(() => {
     if (data) {
+      const hasAccountingUom = Boolean(
+        data?.unitOfAccounting && String(data.unitOfAccounting).trim() !== ""
+      );
+      const nextUom = data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE;
       setItemNumber(data?.itemNumber || "");
       setItemType(data?.itemType || DEFAULT_ITEM_TYPE);
       setTrackedBy(data?.trackedBy || DEFAULT_TRACKED_BY);
@@ -70,8 +84,13 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           ? String(data.safetyStock)
           : String(DEFAULT_SAFETY_STOCK)
       );
-      setUnitOfMeasure(data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE);
-      setUnitOfAccounting(data?.unitOfAccounting || DEFAULT_UNIT_OF_ACCOUNTING);
+      setUnitOfMeasure(nextUom);
+      setSameAsUnitOfMeasure(!hasAccountingUom);
+      setUnitOfAccounting(
+        hasAccountingUom
+          ? String(data.unitOfAccounting).trim()
+          : resolveFallbackAccountingUom(nextUom)
+      );
       setDescription(data?.description || "");
     } else {
       resetForm();
@@ -91,6 +110,17 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       });
     }
 
+    const trimmedAccountingUom =
+      unitOfAccounting && String(unitOfAccounting).trim() !== ""
+        ? String(unitOfAccounting).trim()
+        : resolveFallbackAccountingUom(unitOfMeasure);
+
+    if (!sameAsUnitOfMeasure && !trimmedAccountingUom) {
+      return setErrors({
+        unitOfAccounting: "Please select a Unit of Accounting",
+      });
+    }
+
     const payload = {
       itemNumber,
       itemType,
@@ -98,8 +128,8 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       hasExpiry,
       safetyStock: safetyStock === "" ? "" : Number(safetyStock),
       unitOfMeasure,
-      unitOfAccounting,
       description,
+      ...(sameAsUnitOfMeasure ? {} : { unitOfAccounting: trimmedAccountingUom }),
     };
 
     const [value, err] = await createItemValidate(payload);
@@ -111,13 +141,29 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       return setErrors({ [err.path]: message });
     }
 
+    const validatedPayload =
+      value && typeof value === "object" ? { ...value } : { ...payload };
+
+    const requestBody = data?.id
+      ? {
+          ...validatedPayload,
+          unitOfAccounting: sameAsUnitOfMeasure ? null : trimmedAccountingUom,
+        }
+      : sameAsUnitOfMeasure
+        ? Object.fromEntries(
+            Object.entries(validatedPayload).filter(
+              ([key]) => key !== "unitOfAccounting"
+            )
+          )
+        : {
+            ...validatedPayload,
+            unitOfAccounting: trimmedAccountingUom,
+          };
+
     try {
-      let res;
-      if (data?.id) {
-        res = await itemService.updateItem(data.id, value);
-      } else {
-        res = await itemService.createItem(value);
-      }
+      const res = data?.id
+        ? await itemService.updateItem(data.id, requestBody)
+        : await itemService.createItem(requestBody);
 
       if (res?.isError) {
         const backendMessage = res?.data?.message || "An error occurred";
@@ -139,6 +185,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     hasExpiry,
     safetyStock,
     unitOfMeasure,
+    sameAsUnitOfMeasure,
     unitOfAccounting,
     description,
     data,
@@ -246,29 +293,83 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
-              {/* Unit of Accounting Dropdown */}
+              {/* Unit of Accounting */}
               <div className="col-md-6">
-                <label htmlFor="itemUnitOfAccountingId" className="form-label">
-                  Unit of Accounting <span className="text-danger">*</span>
-                </label>
-                <select
-                  id="itemUnitOfAccountingId"
-                  disabled={isLockedByQuantity}
-                  className={`form-select ${errors?.unitOfAccounting ? "is-invalid" : ""}`}
-                  value={unitOfAccounting}
-                  onChange={(e) => {
-                    setUnitOfAccounting(e.target.value);
-                    setErrors({});
-                  }}
-                >
-                  {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
-                    <option key={uom.value} value={uom.value}>
-                      {uom.label}
-                    </option>
-                  ))}
-                </select>
-                {errors?.unitOfAccounting && (
-                  <div className="invalid-feedback">{errors.unitOfAccounting}</div>
+                <span className="form-label d-block mb-1">Unit of Accounting</span>
+                <div className="form-text mt-0 mb-2">Same As Unit of Measure?</div>
+                <div className="d-flex gap-4 mb-2">
+                  <div className="form-check">
+                    <input
+                      id="sameAsUnitOfMeasureYesId"
+                      name="sameAsUnitOfMeasure"
+                      type="radio"
+                      disabled={isLockedByQuantity}
+                      className="form-check-input"
+                      checked={sameAsUnitOfMeasure}
+                      onChange={() => {
+                        setSameAsUnitOfMeasure(true);
+                        setErrors({});
+                      }}
+                    />
+                    <label
+                      htmlFor="sameAsUnitOfMeasureYesId"
+                      className="form-check-label"
+                    >
+                      Yes
+                    </label>
+                  </div>
+                  <div className="form-check">
+                    <input
+                      id="sameAsUnitOfMeasureNoId"
+                      name="sameAsUnitOfMeasure"
+                      type="radio"
+                      disabled={isLockedByQuantity}
+                      className="form-check-input"
+                      checked={!sameAsUnitOfMeasure}
+                      onChange={() => {
+                        setSameAsUnitOfMeasure(false);
+                        setUnitOfAccounting(
+                          (prev) => prev || resolveFallbackAccountingUom(unitOfMeasure)
+                        );
+                        setErrors({});
+                      }}
+                    />
+                    <label
+                      htmlFor="sameAsUnitOfMeasureNoId"
+                      className="form-check-label"
+                    >
+                      No
+                    </label>
+                  </div>
+                </div>
+
+                {!sameAsUnitOfMeasure && (
+                  <>
+                    <select
+                      id="itemUnitOfAccountingId"
+                      aria-label="Unit of Accounting"
+                      disabled={isLockedByQuantity}
+                      className={`form-select ${
+                        errors?.unitOfAccounting ? "is-invalid" : ""
+                      }`}
+                      value={unitOfAccounting}
+                      onChange={(e) => {
+                        setUnitOfAccounting(e.target.value);
+                        setErrors({});
+                      }}
+                    >
+                      {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                        <option key={uom.value} value={uom.value}>
+                          {uom.label}
+                        </option>
+                      ))}
+                    </select>
+                    {errors?.unitOfAccounting && (
+                      <div className="invalid-feedback">
+                        {errors.unitOfAccounting}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 

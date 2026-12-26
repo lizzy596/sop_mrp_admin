@@ -1,14 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-const WORK_ORDER_STATUSES = [
-  "PLANNED",
-  "RELEASED",
-  "IN_PROGRESS",
-  "ON_HOLD",
-  "COMPLETED",
-  "CANCELLED",
-];
-
 const WORK_ORDER_TYPES = ["BUILD", "REWORK", "KITTING", "REPAIR"];
 
 const WORK_ORDER_PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"];
@@ -57,8 +48,6 @@ const buildInitialForm = (data, eligibleItems) => {
   );
 
   const assignedToVal = data?.assignedTo ?? data?.workOrder?.assignedTo;
-  const parentIdVal =
-    data?.parentWorkOrderId ?? data?.workOrder?.parentWorkOrderId;
 
   return {
     targetItemId: matchedItem ? String(matchedItem.id) : "",
@@ -66,20 +55,13 @@ const buildInitialForm = (data, eligibleItems) => {
       data?.workOrderType ?? data?.workOrder?.workOrderType ?? "BUILD",
     priority: data?.priority ?? data?.workOrder?.priority ?? "NORMAL",
     quantity: data?.quantity ?? 1,
-    lotNumber: data?.lotNumber ?? data?.workOrder?.lotNumber ?? "",
-    parentWorkOrderId:
-      parentIdVal !== null && parentIdVal !== undefined && parentIdVal !== ""
-        ? String(parentIdVal)
-        : "",
     assignedTo:
       assignedToVal !== null &&
       assignedToVal !== undefined &&
       assignedToVal !== ""
         ? String(assignedToVal)
         : "",
-    status: data?.status ?? data?.workOrder?.status ?? "PLANNED",
     dueBy: toDateInputValue(data?.dueBy ?? data?.workOrder?.dueBy),
-    statusReason: data?.statusReason ?? data?.workOrder?.statusReason ?? "",
     notes: data?.notes ?? data?.workOrder?.notes ?? "",
   };
 };
@@ -158,10 +140,6 @@ const CreateWorkOrderModal = ({
       form.targetItemId === "" ? null : Number(form.targetItemId);
     const quantity = form.quantity === "" ? null : Number(form.quantity);
     const assignedTo = form.assignedTo === "" ? null : Number(form.assignedTo);
-    const parentWorkOrderId =
-      form.parentWorkOrderId === "" ? null : Number(form.parentWorkOrderId);
-    const trimmedLotNumber = form.lotNumber.trim();
-    const trimmedStatusReason = form.statusReason.trim();
     const trimmedNotes = form.notes.trim();
 
     if (!targetItemId || targetItemId <= 0) {
@@ -172,25 +150,15 @@ const CreateWorkOrderModal = ({
       setError("Quantity must be greater than 0.");
       return;
     }
-    if (
-      parentWorkOrderId !== null &&
-      (!Number.isInteger(parentWorkOrderId) || parentWorkOrderId <= 0)
-    ) {
-      setError("Parent Work Order ID must be a positive number.");
-      return;
-    }
 
     const payload = {
       targetItemId,
       workOrderType: form.workOrderType || "BUILD",
       priority: form.priority || "NORMAL",
       quantity,
-      lotNumber: trimmedLotNumber.length > 0 ? trimmedLotNumber : null,
-      parentWorkOrderId,
       assignedTo,
-      status: form.status || "PLANNED",
+      status: "RELEASED",
       dueBy: toIsoDateString(form.dueBy),
-      statusReason: trimmedStatusReason.length > 0 ? trimmedStatusReason : null,
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
     };
 
@@ -284,7 +252,7 @@ const CreateWorkOrderModal = ({
                   </select>
                 </div>
 
-                <div className="col-md-4">
+                <div className="col-md-6">
                   <label htmlFor="quantity" className="form-label">
                     Quantity
                   </label>
@@ -300,26 +268,7 @@ const CreateWorkOrderModal = ({
                   />
                 </div>
 
-                <div className="col-md-4">
-                  <label htmlFor="status" className="form-label">
-                    Status
-                  </label>
-                  <select
-                    className="form-select"
-                    id="status"
-                    name="status"
-                    value={form.status}
-                    onChange={handleChange}
-                  >
-                    {WORK_ORDER_STATUSES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-md-4">
+                <div className="col-md-6">
                   <label htmlFor="priority" className="form-label">
                     Priority
                   </label>
@@ -338,7 +287,7 @@ const CreateWorkOrderModal = ({
                   </select>
                 </div>
 
-                <div className="col-md-4">
+                <div className="col-md-6">
                   <label htmlFor="assignedTo" className="form-label">
                     Assigned To
                   </label>
@@ -358,7 +307,7 @@ const CreateWorkOrderModal = ({
                   </select>
                 </div>
 
-                <div className="col-md-4">
+                <div className="col-md-6">
                   <label htmlFor="dueBy" className="form-label">
                     Due By
                   </label>
@@ -369,52 +318,6 @@ const CreateWorkOrderModal = ({
                     name="dueBy"
                     value={form.dueBy}
                     onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-4">
-                  <label htmlFor="lotNumber" className="form-label">
-                    Lot Number
-                  </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    id="lotNumber"
-                    name="lotNumber"
-                    value={form.lotNumber}
-                    onChange={handleChange}
-                    placeholder="Optional lot #"
-                  />
-                </div>
-
-                <div className="col-md-6">
-                  <label htmlFor="parentWorkOrderId" className="form-label">
-                    Parent WO ID
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    className="form-control"
-                    id="parentWorkOrderId"
-                    name="parentWorkOrderId"
-                    value={form.parentWorkOrderId}
-                    onChange={handleChange}
-                    placeholder="Optional parent work order ID"
-                  />
-                </div>
-
-                <div className="col-md-6">
-                  <label htmlFor="statusReason" className="form-label">
-                    Status Reason
-                  </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    id="statusReason"
-                    name="statusReason"
-                    value={form.statusReason}
-                    onChange={handleChange}
-                    placeholder="Optional initial status reason..."
                   />
                 </div>
 

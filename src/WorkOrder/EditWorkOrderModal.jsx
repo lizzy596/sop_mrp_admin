@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
 const WORK_ORDER_STATUSES = [
-  "PLANNED",
   "RELEASED",
   "IN_PROGRESS",
   "ON_HOLD",
@@ -67,6 +66,11 @@ const extractList = (source, keys) => {
   return [];
 };
 
+const normalizeStatus = (rawStatus) => {
+  const upper = String(rawStatus || "").toUpperCase();
+  return WORK_ORDER_STATUSES.includes(upper) ? upper : "RELEASED";
+};
+
 const formatQuantity = (value) => {
   if (!hasValue(value)) return "—";
   return value;
@@ -90,16 +94,8 @@ const buildInitialState = (data) => {
     completedQuantity: hasValue(workOrder?.completedQuantity)
       ? String(workOrder.completedQuantity)
       : "0",
-    scrapQuantity: hasValue(workOrder?.scrapQuantity)
-      ? String(workOrder.scrapQuantity)
-      : "0",
-    lotNumber: workOrder?.lotNumber ?? "",
-    parentWorkOrderId: hasValue(workOrder?.parentWorkOrderId)
-      ? String(workOrder.parentWorkOrderId)
-      : "",
     dueBy: toDateInputValue(workOrder?.dueBy),
-    status: workOrder?.status ?? "PLANNED",
-    statusReason: workOrder?.statusReason ?? "",
+    status: normalizeStatus(workOrder?.status),
     notes: workOrder?.notes ?? "",
     reconciliations: rawReconciliations.map((rec, index) => {
       const initialQty = hasValue(rec?.actualQuantityUsed)
@@ -140,6 +136,9 @@ const EditWorkOrderModal = ({
   onUpdated,
 }) => {
   const workOrder = data?.workOrder ?? data ?? {};
+  const trackingNumbers = Array.isArray(data?.trackingNumbers)
+    ? data.trackingNumbers
+    : [];
 
   const userOptions = useMemo(() => {
     const rawUsers = [
@@ -208,25 +207,7 @@ const EditWorkOrderModal = ({
       return;
     }
 
-    const parsedScrap = Number(form.scrapQuantity);
-    if (Number.isNaN(parsedScrap) || parsedScrap < 0) {
-      setError("Scrap quantity cannot be negative.");
-      return;
-    }
-
     const assignedTo = form.assignedTo === "" ? null : Number(form.assignedTo);
-    const parentWorkOrderId =
-      form.parentWorkOrderId === "" ? null : Number(form.parentWorkOrderId);
-    if (
-      parentWorkOrderId !== null &&
-      (!Number.isInteger(parentWorkOrderId) || parentWorkOrderId <= 0)
-    ) {
-      setError("Parent Work Order ID must be a positive number.");
-      return;
-    }
-
-    const trimmedLotNumber = form.lotNumber.trim();
-    const trimmedStatusReason = form.statusReason.trim();
     const trimmedNotes = form.notes.trim();
 
     const reconciliationUpdates = [];
@@ -269,12 +250,8 @@ const EditWorkOrderModal = ({
       assignedTo,
       quantity: parsedQuantity,
       completedQuantity: parsedCompleted,
-      scrapQuantity: parsedScrap,
-      lotNumber: trimmedLotNumber.length > 0 ? trimmedLotNumber : null,
-      parentWorkOrderId,
-      status: form.status || "PLANNED",
+      status: normalizeStatus(form.status),
       dueBy: toIsoDateString(form.dueBy),
-      statusReason: trimmedStatusReason.length > 0 ? trimmedStatusReason : null,
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
       reconciliations: reconciliationUpdates,
     };
@@ -486,59 +463,7 @@ const EditWorkOrderModal = ({
                   />
                 </div>
 
-                <div className="col-md-4">
-                  <label
-                    htmlFor="scrapQuantity"
-                    className="form-label fw-semibold"
-                  >
-                    Scrap Qty
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="form-control"
-                    id="scrapQuantity"
-                    name="scrapQuantity"
-                    value={form.scrapQuantity}
-                    onChange={handleFieldChange}
-                  />
-                </div>
-
-                <div className="col-md-4">
-                  <label htmlFor="lotNumber" className="form-label fw-semibold">
-                    Lot Number
-                  </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    id="lotNumber"
-                    name="lotNumber"
-                    value={form.lotNumber}
-                    onChange={handleFieldChange}
-                    placeholder="e.g. LOT-WO-202612"
-                  />
-                </div>
-
-                <div className="col-md-4">
-                  <label
-                    htmlFor="parentWorkOrderId"
-                    className="form-label fw-semibold"
-                  >
-                    Parent WO ID
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    className="form-control"
-                    id="parentWorkOrderId"
-                    name="parentWorkOrderId"
-                    value={form.parentWorkOrderId}
-                    onChange={handleFieldChange}
-                    placeholder="None"
-                  />
-                </div>
-
-                <div className="col-md-4">
+                <div className="col-md-12">
                   <label htmlFor="dueBy" className="form-label fw-semibold">
                     Due By
                   </label>
@@ -549,21 +474,6 @@ const EditWorkOrderModal = ({
                     name="dueBy"
                     value={form.dueBy}
                     onChange={handleFieldChange}
-                  />
-                </div>
-
-                <div className="col-12">
-                  <label htmlFor="statusReason" className="form-label fw-semibold">
-                    Status Reason
-                  </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    id="statusReason"
-                    name="statusReason"
-                    value={form.statusReason}
-                    onChange={handleFieldChange}
-                    placeholder="Optional reason for status, hold, or rework..."
                   />
                 </div>
 
@@ -582,6 +492,26 @@ const EditWorkOrderModal = ({
                   />
                 </div>
               </div>
+
+              {trackingNumbers.length > 0 && (
+                <section className="mb-4" aria-label="Product tracking numbers">
+                  <h6>Product Lot / Serial Numbers</h6>
+                  <p className="text-muted">
+                    Use these assigned identifiers to label the finished product.
+                  </p>
+                  <ul className="list-group">
+                    {trackingNumbers.map((tracking, index) => (
+                      <li
+                        className="list-group-item d-flex justify-content-between"
+                        key={`${tracking.trackingType}-${tracking.sequenceNumber ?? index}`}
+                      >
+                        <span>{tracking.trackingType}</span>
+                        <strong>{tracking.trackingNumber}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <div className="d-flex align-items-center justify-content-between mt-4 mb-3">
                 <h6 className="mb-0">Work Order Reconciliations (Materials)</h6>

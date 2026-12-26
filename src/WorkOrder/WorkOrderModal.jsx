@@ -58,6 +58,9 @@ const WorkOrderModal = ({
     : Array.isArray(workOrder?.reconciliations)
       ? workOrder.reconciliations
       : [];
+  const trackingNumbers = Array.isArray(data?.trackingNumbers)
+    ? data.trackingNumbers
+    : [];
 
   return (
     <div
@@ -144,18 +147,8 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">Lot Number</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={workOrder?.lotNumber || "—"}
-                  disabled
-                  readOnly
-                />
-              </div>
 
-              <div className="col-md-4">
+              <div className="col-md-6">
                 <label className="form-label fw-semibold">Target Quantity</label>
                 <input
                   type="text"
@@ -166,7 +159,7 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-4">
+              <div className="col-md-6">
                 <label className="form-label fw-semibold">Completed Qty</label>
                 <input
                   type="text"
@@ -177,18 +170,7 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">Scrap Qty</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={formatQuantity(workOrder?.scrapQuantity ?? 0)}
-                  disabled
-                  readOnly
-                />
-              </div>
-
-              <div className="col-md-4">
+              <div className="col-md-6">
                 <label className="form-label fw-semibold">Assigned To</label>
                 <input
                   type="text"
@@ -199,22 +181,7 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">Parent WO ID</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={
-                    workOrder?.parentWorkOrderId != null
-                      ? `#${workOrder.parentWorkOrderId}`
-                      : "—"
-                  }
-                  disabled
-                  readOnly
-                />
-              </div>
-
-              <div className="col-md-4">
+              <div className="col-md-6">
                 <label className="form-label fw-semibold">Due By</label>
                 <input
                   type="text"
@@ -271,19 +238,6 @@ const WorkOrderModal = ({
                 </div>
               )}
 
-              {workOrder?.statusReason?.trim()?.length > 0 && (
-                <div className="col-12">
-                  <label className="form-label fw-semibold">Status Reason</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={workOrder.statusReason}
-                    disabled
-                    readOnly
-                  />
-                </div>
-              )}
-
               {workOrder?.notes?.trim()?.length > 0 && (
                 <div className="col-12">
                   <label className="form-label fw-semibold">Notes</label>
@@ -297,6 +251,26 @@ const WorkOrderModal = ({
                 </div>
               )}
             </div>
+
+            {trackingNumbers.length > 0 && (
+              <section className="mb-4" aria-label="Product tracking numbers">
+                <h6>Product Lot / Serial Numbers</h6>
+                <p className="text-muted">
+                  Use these assigned identifiers to label the finished product.
+                </p>
+                <ul className="list-group">
+                  {trackingNumbers.map((tracking, index) => (
+                    <li
+                      className="list-group-item d-flex justify-content-between"
+                      key={`${tracking.trackingType}-${tracking.sequenceNumber ?? index}`}
+                    >
+                      <span>{tracking.trackingType}</span>
+                      <strong>{tracking.trackingNumber}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <div className="d-flex align-items-center justify-content-between mt-4 mb-3">
               <h6 className="mb-0">Work Order Reconciliations (Materials)</h6>

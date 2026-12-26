@@ -220,6 +220,7 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       const parentIdNum = Number(parentItemId);
 
       // 1. Delete removed existing BOM items
+      console.log("delete bom item");
       await Promise.all(
         removedComponents.map((bomItemId) => bomService.deleteBomItem(bomItemId))
       );
@@ -228,6 +229,8 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       const existingItems = components.filter(
         (item) => item.isExisting && item.bomItemId
       );
+      console.log("UPDATE BOM ITEM");
+
       await Promise.all(
         existingItems.map((item) =>
           bomService.updateBomItem(item.bomItemId, {
@@ -243,6 +246,7 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         const selectedParent = parentItemOptions.find(
           (item) => String(item?.id) === String(parentItemId)
         );
+        console.log("CREATE BOM");
         await bomService.createBom({
           itemId: parentIdNum,
           itemDescription:
@@ -258,9 +262,12 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         );
 
         if (formattedNewItems.length === 1) {
+          console.log("CREATE BOM ITEM");
           await bomService.createBomItem(formattedNewItems[0]);
         } else {
+          console.log("create bom item batch");
           await bomService.createBomItemsBatch({
+            parentItemId: parentIdNum,
             items: formattedNewItems,
           });
         }

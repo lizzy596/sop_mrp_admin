@@ -10,6 +10,7 @@ export function createBomItem(bomItem) {
 }
 
 export function createBomItemsBatch(batchBomItems) {
+  console.log('BATCH bom items', batchBomItems)
   return authHttp.post("/api/bomitems/batch", batchBomItems);
 }
 

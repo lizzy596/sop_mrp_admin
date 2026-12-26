@@ -30,6 +30,18 @@ const sidebarMenuList = [
         icon: "file-earmark-ruled",
         roles: ["systemAdmin", "admin"],
       },
+      {
+        label: "Conversions",
+        path: "/inventory/unit-conversions",
+        icon: "file-earmark-ruled",
+        roles: ["systemAdmin", "admin"],
+      },
+        {
+        label: "Allocations",
+        path: "/inventory/allocations",
+        icon: "file-x",
+        roles: ["systemAdmin", "admin"],
+      },
         {
     label: "Boms",
     path: "/inventory/boms",
@@ -42,6 +54,12 @@ const sidebarMenuList = [
   {
     label: "WorkOrders",
     path: "/workorders",
+    icon: "file-earmark-bar-graph",
+    roles: ["systemAdmin", "admin"],
+  },
+    {
+    label: "Reservations",
+    path: "/workorder-reservations",
     icon: "file-earmark-bar-graph",
     roles: ["systemAdmin", "admin"],
   },

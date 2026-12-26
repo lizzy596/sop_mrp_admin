@@ -10,8 +10,11 @@ import ServerErrors from '../../Server/ServerErrors.view';
 import ServerLogs from '../../Server/ServerLogs.view';
 import Items from '../../Item/Items.view';
 import ItemIntake from '../../ItemIntake/itemIntake.view';
+import ItemUnitConversions from '../../ItemUnitConversion/ItemUnitConversions.view';
+import Allocations from '../../Allocations/Allocations.view';
 import Boms from '../../Bom/Boms.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
+import WorkOrderReservations from '../../WorkOrderReservations/WorkOrderReservation.view';
 import LowStockAlerts from '../../Alerts/LowStockAlert/LowStockAlert.view';
 import FulfillmentIssues from '../../Alerts/FulfillmentIssue/FulfillmentIssue.view';
 
@@ -45,6 +48,20 @@ const protectedRoutes = [
     roles: ['systemAdmin', 'admin'],
     element: ItemIntake,
   },
+  {
+    path: '/inventory/unit-conversions',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: ItemUnitConversions,
+  },
+      {
+    path: '/inventory/allocations',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: Allocations,
+  },
    {
     path: '/inventory/boms',
     exact: true,
@@ -58,6 +75,14 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: WorkOrders,
+  },
+
+       {
+    path: '/workorder-reservations',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: WorkOrderReservations,
   },
        {
     path: '/alerts/fulfillment-issues',

@@ -1,0 +1,223 @@
+const AllocationModal = ({ isOpen, toggle, data, title }) => {
+  return (
+    <div
+      className={`modal fade ${isOpen ? "show" : ""}`}
+      tabIndex="-1"
+      style={{ display: isOpen ? "block" : "none" }}
+    >
+      <div className="modal-dialog modal-lg">
+        <div className="modal-content">
+          <div className="modal-header">
+            <h5 className="modal-title">
+              {title} {data?.id ? `#${data.id}` : ""}
+            </h5>
+            <button
+              type="button"
+              className="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+              onClick={toggle}
+            ></button>
+          </div>
+          <div className="modal-body">
+            <form className="row g-3">
+              <div className="col-md-6">
+                <label htmlFor="inputItemId" className="form-label">
+                  Item ID
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputItemId"
+                  value={data?.itemId ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputMovementType" className="form-label">
+                  Movement Type
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputMovementType"
+                  value={data?.movementType ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputStatus" className="form-label">
+                  Status
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputStatus"
+                  value={data?.status ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputAssignedTo" className="form-label">
+                  Assigned To
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputAssignedTo"
+                  value={data?.assignedToEmail ?? data?.assignedToUserId ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputIssuedBy" className="form-label">
+                  Issued By
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputIssuedBy"
+                  value={data?.issuedByEmail ?? data?.issuedByUserId ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputWorkOrderId" className="form-label">
+                  Work Order ID
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputWorkOrderId"
+                  value={data?.workOrderId ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputIntakeId" className="form-label">
+                  Intake ID
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputIntakeId"
+                  value={data?.intakeId ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputConsumableQuantity" className="form-label">
+                  Consumable Quantity
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputConsumableQuantity"
+                  value={data?.consumableQuantity ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputConsumableUom" className="form-label">
+                  Consumable Unit of Measure
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputConsumableUom"
+                  value={data?.consumableUnitOfMeasure ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputAccountingQuantity" className="form-label">
+                  Accounting Quantity
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputAccountingQuantity"
+                  value={data?.accountingQuantity ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputAccountingUom" className="form-label">
+                  Accounting Unit of Measure
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputAccountingUom"
+                  value={data?.accountingUnitOfMeasure ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputIssuedAt" className="form-label">
+                  Issued At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputIssuedAt"
+                  value={data?.issuedAt ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputUpdatedAt" className="form-label">
+                  Updated At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputUpdatedAt"
+                  value={data?.updatedAt ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-12">
+                <label htmlFor="inputNotes" className="form-label">
+                  Notes
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputNotes"
+                  value={data?.notes || "No notes provided"}
+                  readOnly
+                  disabled
+                />
+              </div>
+            </form>
+          </div>
+          <div className="modal-footer">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => toggle()}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AllocationModal;

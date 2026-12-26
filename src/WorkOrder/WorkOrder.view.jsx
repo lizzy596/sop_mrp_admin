@@ -119,25 +119,18 @@ const WorkOrders = () => {
 
   const deleteById = useCallback(
     async (id) => {
-      try {
-        await workOrderService.deleteWorkOrder(id);
-        refetch();
-      } catch {
-        return;
-      }
+      await workOrderService.deleteWorkOrder(id);
+      await refetch();
     },
     [refetch]
   );
 
   const updateWorkOrderById = useCallback(
     async (id, update) => {
-      if (!update) return;
-      try {
-        await workOrderService.updateWorkOrder(id, update);
-        refetch();
-      } catch {
-        return;
-      }
+      if (!update) return null;
+      const res = await workOrderService.updateWorkOrder(id, update);
+      await refetch();
+      return res?.data;
     },
     [refetch]
   );
@@ -167,19 +160,35 @@ const WorkOrders = () => {
         isSearch: true,
       }}
     >
-      <div className="container p-0 ms-5 mt-5">
+      <style>{`
+        .work-orders-scroll {
+          width: 100%;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+        .work-orders-scroll .rdt_Table,
+        .work-orders-scroll .table {
+          min-width: 1185px;
+          width: max-content;
+        }
+      `}</style>
+
+      <div className="container-fluid px-3 px-md-4 mt-5">
         <div className="row">
-          <div className="col-11">
-            <DataTableCard
-              title={"Work Orders"}
-              columns={workOrderColumns(
-                getWorkOrderDetails,
-                deleteById,
-                updateWorkOrderById,
-                editWorkOrderDetails,
-                setIsEditOpen
-              )}
-            />
+          <div className="col-12 col-xl-11">
+            <div className="work-orders-scroll">
+              <DataTableCard
+                title={"Work Orders"}
+                columns={workOrderColumns(
+                  getWorkOrderDetails,
+                  deleteById,
+                  updateWorkOrderById,
+                  editWorkOrderDetails,
+                  setIsEditOpen
+                )}
+              />
+            </div>
+
             {(role === "admin" ||
               role === "systemAdmin" ||
               role === "support") && (

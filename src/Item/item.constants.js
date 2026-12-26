@@ -44,7 +44,7 @@ export const DEFAULT_UNIT_OF_ACCOUNTING = "EA";
 
 export const DEFAULT_HAS_EXPIRY = false;
 
-export const DEFAULT_SAFETY_STOCK = 5;
+export const DEFAULT_SAFETY_STOCK = 1;
 
 export const INTAKE_STATUS_OPTIONS = [
   { value: "AVAILABLE", label: "Available" },

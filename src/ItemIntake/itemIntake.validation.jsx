@@ -56,6 +56,12 @@ const itemIntakeSchema = object({
     .transform(normalizeNullableString)
     .oneOf([...UOM_VALUES, null], "Invalid accounting unit of measure")
     .nullable(),
+  unitConversionId: number()
+    .transform(normalizeNullableNumber)
+    .typeError("Unit conversion must be selected")
+    .integer("Unit conversion must be selected")
+    .positive("Unit conversion must be selected")
+    .nullable(),
   status: string()
     .oneOf(STATUS_VALUES, "Invalid status")
     .required("Status is required")

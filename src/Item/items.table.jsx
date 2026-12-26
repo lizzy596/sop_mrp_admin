@@ -25,11 +25,28 @@ const itemColumns = (
       selector: (row) => <span className="name-text">{row?.itemType}</span>,
       sortable: true,
     },
-    {
+{
       name: 'Quantity',
       field: 'quantity',
       width: '105px',
       selector: (row) => <span className="name-text">{row?.quantity ?? 0}</span>,
+      sortable: true,
+    },
+    {
+      name: 'Reserved',
+      field: 'reservedTotal',
+      width: '105px',
+      selector: (row) => {
+        const quantity = Number(row?.quantity ?? 0);
+        const reserved = Number(row?.reservedTotal ?? 0);
+        const isOverReserved = reserved > quantity;
+
+        return (
+          <span className={`name-text fw-bold ${isOverReserved ? 'text-danger' : 'text-success'}`}>
+            {reserved}
+          </span>
+        );
+      },
       sortable: true,
     },
     {
