@@ -1,29 +1,34 @@
 import authService from '../Auth/auth.service';
 
+const formatDateTime = (value) => {
+  if (!value) return '-';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+};
+
 const allocationColumns = (
   setView,
-  deleteById,
-  updateAllocationById,
-  setSelectedEditItem,
-  setIsEditOpen,
-  openAddModal
+  returnAllocationById,
+  scrapAllocationById
 ) => {
   const role = authService.userValue?.role;
+  const canTransition =
+    role === 'systemAdmin' || role === 'admin' || role === 'support';
 
   return [
+    // {
+    //   name: 'ID',
+    //   field: 'id',
+    //   width: '80px',
+    //   selector: (row) => <span className="name-text">{row?.id}</span>,
+    //   sortable: true,
+    // },
     {
-      name: 'ID',
-      field: 'id',
-      width: '80px',
-      selector: (row) => <span className="name-text">{row?.id}</span>,
-      sortable: true,
-    },
-    {
-      name: 'Item ID',
-      field: 'itemId',
-      width: '100px',
-      selector: (row) => <span className="name-text">{row?.itemId}</span>,
-      sortable: true,
+      name: 'Item Number',
+      field: 'itemNumber',
+      width: '160px',
+      selector: (row) => <span className="name-text">{row?.itemNumber ?? '-'}</span>,
+      sortable: false,
     },
     {
       name: 'Assigned To',
@@ -37,62 +42,81 @@ const allocationColumns = (
       sortable: true,
     },
     {
-      name: 'Movement',
-      field: 'movementType',
+      name: 'Allocation Type',
+      field: 'allocationType',
       width: '130px',
-      selector: (row) => <span className="name-text">{row?.movementType || '-'}</span>,
+      selector: (row) => <span className="name-text">{row?.allocationType || '-'}</span>,
       sortable: true,
     },
     {
-      name: 'Consumable Qty',
-      field: 'consumableQuantity',
-      width: '135px',
-      selector: (row) => (
-        <span className="name-text">{row?.consumableQuantity ?? 0}</span>
-      ),
+      name: 'Checked Out At',
+      field: 'checkedOutAt',
+      minWidth: '170px',
+      selector: (row) => formatDateTime(row?.checkedOutAt),
       sortable: true,
     },
     {
-      name: 'Consumable UOM',
-      field: 'consumableUnitOfMeasure',
-      width: '140px',
-      selector: (row) => (
-        <span className="name-text">{row?.consumableUnitOfMeasure || '-'}</span>
-      ),
+      name: 'Returned At',
+      field: 'returnedAt',
+      minWidth: '170px',
+      selector: (row) => formatDateTime(row?.returnedAt),
       sortable: true,
     },
+    // {
+    //   name: 'Consumable Qty',
+    //   field: 'consumableQuantity',
+    //   width: '135px',
+    //   selector: (row) => (
+    //     <span className="name-text">{row?.consumableQuantity ?? 0}</span>
+    //   ),
+    //   sortable: true,
+    // },
+    // {
+    //   name: 'Consumable UOM',
+    //   field: 'consumableUnitOfMeasure',
+    //   width: '140px',
+    //   selector: (row) => (
+    //     <span className="name-text">{row?.consumableUnitOfMeasure || '-'}</span>
+    //   ),
+    //   sortable: true,
+    // },
     {
       name: 'Accounting Qty',
       field: 'accountingQuantity',
       width: '135px',
-      selector: (row) => (
-        <span className="name-text">{row?.accountingQuantity ?? '-'}</span>
-      ),
+      selector: (row) => {
+        const qty = row?.accountingQuantity;
+        const uom = row?.accountingUnitOfMeasure;
+
+        return (
+          <span className="name-text">
+            {qty != null ? (uom ? `${qty}/${uom}` : qty) : '-'}
+          </span>
+        );
+      },
       sortable: true,
     },
     {
-      name: 'Accounting UOM',
-      field: 'accountingUnitOfMeasure',
-      width: '140px',
-      selector: (row) => (
-        <span className="name-text">{row?.accountingUnitOfMeasure || '-'}</span>
-      ),
-      sortable: true,
+      name: 'Lot Number',
+      field: 'lotNumbers',
+      minWidth: '150px',
+      selector: (row) => row?.lotNumbers?.join(', ') || '-',
+      sortable: false,
     },
     {
-      name: 'Status',
-      field: 'status',
-      width: '125px',
-      selector: (row) => <span className="name-text">{row?.status || '-'}</span>,
-      sortable: true,
+      name: 'Serial Number',
+      field: 'serialNumbers',
+      minWidth: '150px',
+      selector: (row) => row?.serialNumbers?.join(', ') || '-',
+      sortable: false,
     },
-    {
-      name: 'Work Order',
-      field: 'workOrderId',
-      width: '115px',
-      selector: (row) => <span className="name-text">{row?.workOrderId ?? '-'}</span>,
-      sortable: true,
-    },
+    // {
+    //   name: 'Work Order',
+    //   field: 'workOrderId',
+    //   width: '115px',
+    //   selector: (row) => <span className="name-text">{row?.workOrderId ?? '-'}</span>,
+    //   sortable: true,
+    // },
     {
       name: 'Issued By',
       field: 'issuedByEmail',
@@ -104,13 +128,13 @@ const allocationColumns = (
       ),
       sortable: true,
     },
-    {
-      name: 'Notes',
-      field: 'notes',
-      maxWidth: '280px',
-      selector: (row) => row?.notes || '-',
-      sortable: true,
-    },
+    // {
+    //   name: 'Notes',
+    //   field: 'notes',
+    //   maxWidth: '280px',
+    //   selector: (row) => row?.notes || '-',
+    //   sortable: true,
+    // },
     {
       name: 'Actions',
       field: 'id',
@@ -127,39 +151,27 @@ const allocationColumns = (
             <i className="bi bi-eye"></i>
           </button>
 
-          {/* Delete Button */}
-          {(role === 'systemAdmin' || role === 'admin') && (
-            <button
-              type="button"
-              className="btn btn-outline-danger"
-              onClick={() => deleteById(row.id)}
-            >
-              <i className="bi bi-trash"></i>
-            </button>
-          )}
-
-          {/* Edit Button */}
-          {(role === 'systemAdmin' || role === 'admin' || role === 'support') && (
-            <button
-              type="button"
-              className="btn btn-outline-warning"
-              onClick={() => {
-                setSelectedEditItem(row);
-                setIsEditOpen(true);
-              }}
-            >
-              <i className="bi bi-pencil-square"></i>
-            </button>
-          )}
-
-          {/* Optional Quick Action / Follow-up Button */}
-          {typeof openAddModal === 'function' && (
+          {canTransition && row?.allocationType === 'CHECKED_OUT' && (
             <button
               type="button"
               className="btn btn-outline-success"
-              onClick={() => openAddModal(row)}
+              aria-label="Return allocation"
+              title="Return allocation"
+              onClick={() => returnAllocationById(row.id)}
             >
-              <i className="bi bi-plus-square"></i>
+              <i className="bi bi-arrow-return-left"></i>
+            </button>
+          )}
+
+          {canTransition && row?.allocationType === 'CHECKED_OUT' && (
+            <button
+              type="button"
+              className="btn btn-outline-danger"
+              aria-label="Scrap allocation"
+              title="Scrap allocation"
+              onClick={() => scrapAllocationById(row.id)}
+            >
+              <i className="bi bi-trash"></i>
             </button>
           )}
         </div>

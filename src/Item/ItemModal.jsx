@@ -74,6 +74,19 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                 />
               </div>
               <div className="col-md-6">
+                <label htmlFor="inputAccountingQuantity" className="form-label">
+                  Accounting Quantity
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputAccountingQuantity"
+                  value={data?.accountingQuantity ?? "-"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
                 <label htmlFor="inputTrackedBy" className="form-label">
                   Tracked By
                 </label>

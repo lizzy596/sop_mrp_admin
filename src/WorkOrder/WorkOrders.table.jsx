@@ -2,7 +2,7 @@ import authService from "../Auth/auth.service";
 
 const STATUS_BADGE_CLASS = {
   PLANNED: "bg-secondary",
-  RELEASED: "bg-info text-dark",
+  RELEASED: "bg-info text-light",
   IN_PROGRESS: "bg-primary",
   ON_HOLD: "bg-warning text-dark",
   COMPLETED: "bg-success",

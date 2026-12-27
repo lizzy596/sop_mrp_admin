@@ -1,4 +1,10 @@
 import authHttp from "../Auth/authHttp.service";
+import queryString from "query-string";
+
+export function getAllItemUnitConversions(params) {
+  const query = queryString.stringify(params);
+  return authHttp.get(`/api/unit-conversions?${query}`);
+}
 
 export function createItemUnitConversion(params) {
   return authHttp.post("/api/unit-conversions", params);
@@ -17,6 +23,7 @@ export function deleteItemUnitConversion(id) {
 }
 
 const itemUnitConversionService = {
+  getAllItemUnitConversions,
   createItemUnitConversion,
   getItemUnitConversions,
   updateItemUnitConversion,

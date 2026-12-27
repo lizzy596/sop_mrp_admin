@@ -36,6 +36,7 @@ const buildCreateBomItemDto = (parentItemId, item) => {
     parentItemId: Number(parentItemId),
     childItemId: Number(item.childItemId),
     quantity: Number(item.quantity),
+    requireUserSpecifiedTracking: Boolean(item.requireUserSpecifiedTracking),
   };
 
   const uom = getItemUom(item);
@@ -114,6 +115,8 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           childItemId: item.childItemId ?? "",
           childItemNumber: item.childItemNumber || "",
           unitOfMeasure: getItemUom(item),
+          trackedBy: item.trackedBy ?? "UNTRACKED",
+          requireUserSpecifiedTracking: Boolean(item.requireUserSpecifiedTracking),
           quantity: item.quantity,
           isExisting: Boolean(item.id),
         })) || []
@@ -237,6 +240,7 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
             parentItemId: parentIdNum,
             childItemId: Number(item.childItemId),
             quantity: Number(item.quantity),
+            requireUserSpecifiedTracking: Boolean(item.requireUserSpecifiedTracking),
           })
         )
       );

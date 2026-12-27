@@ -1,5 +1,6 @@
 import authService from '../Auth/auth.service';
 
+
 const itemColumns = (
   setView,
   deleteById,
@@ -19,19 +20,20 @@ const itemColumns = (
       sortable: true,
     },
     {
-      name: 'Item Type',
+      name: 'Type',
       field: 'itemType',
-      width: '100px',
+      width: '125px',
       selector: (row) => <span className="name-text">{row?.itemType}</span>,
       sortable: true,
     },
 {
-      name: 'Quantity',
+      name: 'Qty',
       field: 'quantity',
-      width: '105px',
+      width: '95px',
       selector: (row) => <span className="name-text">{row?.quantity ?? 0}</span>,
       sortable: true,
     },
+
     {
       name: 'Reserved',
       field: 'reservedTotal',
@@ -56,11 +58,20 @@ const itemColumns = (
       selector: (row) => <span className="name-text">{row?.unitOfMeasure ?? 'EA'}</span>,
       sortable: true,
     },
+        {
+      name: 'Acc Qty',
+      field: 'accountingQuantity',
+      width: '95px',
+      selector: (row) => <span className="name-text">{row?.accountingQuantity ?? '-'}</span>,
+      sortable: true,
+    },
+
+
     {
-      name: 'Accounting UOM',
+      name: 'UOA',
       field: 'unitOfAccounting',
-      width: '130px',
-      selector: (row) => <span className="name-text">{row?.unitOfAccounting ?? 'EA'}</span>,
+      width: '95px',
+      selector: (row) => <span className="name-text">{row?.unitOfAccounting ?? '-'}</span>,
       sortable: true,
     },
     {
@@ -137,8 +148,17 @@ const itemColumns = (
               <i className="bi bi-plus-square"></i>
             </button>
           )}
+
+
         </div>
       ),
+    },
+      {
+      name: 'Item Number',
+      field: 'itemNumber',
+      width: '160px',
+      selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
+      sortable: true,
     },
   ];
 };

@@ -166,6 +166,13 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
         </div>
       ),
     },
+        {
+      name: "Item Number",
+      field: "item_number",
+      width: "135px",
+      selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
+      sortable: true,
+    },
   ];
 };
 

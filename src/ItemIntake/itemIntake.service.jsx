@@ -10,6 +10,11 @@ export function getAllItemIntakes(params) {
   return authHttp.get(`/api/item-intakes/query?${query}`);
 }
 
+export function getItemIntakes(itemNumber, status) {
+  const query = queryString.stringify({ itemNumber, status });
+  return authHttp.get(`/api/item-intakes?${query}`);
+}
+
 export function getItemIntake(id) {
   return authHttp.get(`/api/item-intakes/${id}`);
 }
@@ -25,6 +30,7 @@ export function deleteItemIntake(id) {
 const itemIntakeService = {
   createItemIntake,
   getAllItemIntakes,
+  getItemIntakes,
   getItemIntake,
   updateItemIntake,
   deleteItemIntake,

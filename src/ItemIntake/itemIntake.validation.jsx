@@ -1,4 +1,4 @@
-import { object, string, number, date } from "yup";
+import { object, string, number, date, array } from "yup";
 import { validate } from "../shared/validation/validate";
 import {
   UNIT_OF_MEASURE_OPTIONS,
@@ -67,7 +67,6 @@ const itemIntakeSchema = object({
     .required("Status is required")
     .default(DEFAULT_INTAKE_STATUS),
   lotNumber: string().transform(normalizeNullableString).nullable(),
-  serialNumber: string().transform(normalizeNullableString).nullable(),
   expirationDate: date()
     .transform((value, originalValue) =>
       originalValue === "" || originalValue === null ? null : value
@@ -104,9 +103,21 @@ const itemIntakeSchema = object({
 );
 
 export const createItemIntakeValidate = (obj) => {
-  return validate(itemIntakeSchema, obj);
+  return validate(
+    itemIntakeSchema.shape({
+      serialNumbers: array()
+        .of(string().trim().required("Serial number is required"))
+        .default([]),
+    }),
+    obj
+  );
 };
 
 export const updateItemIntakeValidate = (obj) => {
-  return validate(itemIntakeSchema, obj);
+  return validate(
+    itemIntakeSchema.shape({
+      serialNumber: string().transform(normalizeNullableString).nullable(),
+    }),
+    obj
+  );
 };

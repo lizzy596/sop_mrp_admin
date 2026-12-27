@@ -9,6 +9,13 @@ export const ITEM_TYPES = [
 
 export const DEFAULT_ITEM_TYPE = "BASE";
 
+export const CONSUMPTION_MODE_OPTIONS = [
+  { value: "WORK_ORDER_DEDUCTED", label: "Work Order Deducted" },
+  { value: "ALLOCATION_ONLY", label: "Allocation Only" },
+];
+
+export const DEFAULT_CONSUMPTION_MODE = "WORK_ORDER_DEDUCTED";
+
 export const TRACKED_BY_OPTIONS = [
   { value: "UNTRACKED", label: "Untracked" },
   { value: "LOT", label: "Lot" },

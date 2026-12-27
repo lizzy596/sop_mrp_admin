@@ -15,6 +15,8 @@ const extractItemsList = (response) => {
 
 const getItemUom = (item) =>
   item?.unitOfMeasure ?? item?.unit_of_measure ?? item?.uom ?? "";
+const getTrackedBy = (item) =>
+  String(item?.trackedBy ?? item?.tracked_by ?? "UNTRACKED").toUpperCase();
 
 const BomItem = ({ data, isEditable, onChange, onRemove }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -24,6 +26,7 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
 
   const isDisabled = !isEditable || Boolean(data?.isExisting);
   const uom = getItemUom(data);
+  const trackedBy = getTrackedBy(data);
 
   useEffect(() => {
     setSearchTerm(data?.childItemNumber ?? "");
@@ -76,6 +79,8 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
         childItemNumber: nextValue,
         childItemId: "",
         unitOfMeasure: "",
+        trackedBy: "UNTRACKED",
+        requireUserSpecifiedTracking: false,
       });
     }
   };
@@ -94,6 +99,8 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
         childItemNumber: selectedNumber,
         childItemId: item.id,
         unitOfMeasure: selectedUom,
+        trackedBy: getTrackedBy(item),
+        requireUserSpecifiedTracking: false,
       });
     }
   };
@@ -182,6 +189,32 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
             <span className="input-group-text">{uom || "UOM"}</span>
           </div>
         </div>
+
+        {(trackedBy === "LOT" || trackedBy === "SERIAL") && (
+          <div className="col-12">
+            <div className="form-check">
+              <input
+                id={`require-user-tracking-${data.id}`}
+                type="checkbox"
+                className="form-check-input"
+                disabled={!isEditable}
+                checked={Boolean(data?.requireUserSpecifiedTracking)}
+                onChange={(e) =>
+                  onChange?.(data.id, {
+                    requireUserSpecifiedTracking: e.target.checked,
+                  })
+                }
+              />
+              <label
+                className="form-check-label"
+                htmlFor={`require-user-tracking-${data.id}`}
+              >
+                Require the user to select {trackedBy.toLowerCase()} number(s)
+                when starting a work order
+              </label>
+            </div>
+          </div>
+        )}
 
         {isEditable && (
           <div className="col-md-2 d-flex align-items-end mt-4">

@@ -5,6 +5,8 @@ import itemService from "./item.service";
 import {
   ITEM_TYPES,
   DEFAULT_ITEM_TYPE,
+  CONSUMPTION_MODE_OPTIONS,
+  DEFAULT_CONSUMPTION_MODE,
   TRACKED_BY_OPTIONS,
   DEFAULT_TRACKED_BY,
   UNIT_OF_MEASURE_OPTIONS,
@@ -15,7 +17,7 @@ import {
 } from "./item.constants";
 
 const LOCKED_FIELDS_MESSAGE =
-  "Unit of Measure, Unit of Accounting, Tracked By, and Has Expiry Date can no longer be updated once item intake records exist.";
+  "Unit of Measure, Unit of Accounting, Tracked By, and Has Expiry Date cannot be changed once intake records exist. Consumption Mode can only be changed when there are no intake records, open work orders, or open allocations.";
 
 const toHasExpiryChoice = (value) => {
   if (value === true || value === "YES") {
@@ -37,6 +39,9 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
   const [itemNumber, setItemNumber] = useState("");
   const [itemType, setItemType] = useState(DEFAULT_ITEM_TYPE);
+  const [consumptionMode, setConsumptionMode] = useState(
+    DEFAULT_CONSUMPTION_MODE
+  );
   const [trackedBy, setTrackedBy] = useState(DEFAULT_TRACKED_BY);
   const [hasExpiry, setHasExpiry] = useState(
     DEFAULT_HAS_EXPIRY === null ? null : DEFAULT_HAS_EXPIRY
@@ -55,6 +60,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const resetForm = useCallback(() => {
     setItemNumber("");
     setItemType(DEFAULT_ITEM_TYPE);
+    setConsumptionMode(DEFAULT_CONSUMPTION_MODE);
     setTrackedBy(DEFAULT_TRACKED_BY);
     setHasExpiry(null);
     setSafetyStock(String(DEFAULT_SAFETY_STOCK));
@@ -73,6 +79,9 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       const nextUom = data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE;
       setItemNumber(data?.itemNumber || "");
       setItemType(data?.itemType || DEFAULT_ITEM_TYPE);
+      setConsumptionMode(
+        data?.consumptionMode || DEFAULT_CONSUMPTION_MODE
+      );
       setTrackedBy(data?.trackedBy || DEFAULT_TRACKED_BY);
       setHasExpiry(
         data?.hasExpiry !== undefined && data?.hasExpiry !== null
@@ -124,6 +133,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     const payload = {
       itemNumber,
       itemType,
+      consumptionMode,
       trackedBy,
       hasExpiry,
       safetyStock: safetyStock === "" ? "" : Number(safetyStock),
@@ -181,6 +191,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   }, [
     itemNumber,
     itemType,
+    consumptionMode,
     trackedBy,
     hasExpiry,
     safetyStock,
@@ -264,6 +275,40 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 </select>
                 {errors?.itemType && (
                   <div className="invalid-feedback">{errors.itemType}</div>
+                )}
+              </div>
+
+              <div className="col-md-6">
+                <label htmlFor="itemConsumptionModeId" className="form-label">
+                  Consumption Mode <span className="text-danger">*</span>
+                </label>
+                <select
+                  id="itemConsumptionModeId"
+                  className={`form-select ${
+                    errors?.consumptionMode ? "is-invalid" : ""
+                  }`}
+                  value={consumptionMode}
+                  onChange={(e) => {
+                    setConsumptionMode(e.target.value);
+                    setErrors({});
+                  }}
+                >
+                  {CONSUMPTION_MODE_OPTIONS.map((mode) => (
+                    <option key={mode.value} value={mode.value}>
+                      {mode.label}
+                    </option>
+                  ))}
+                </select>
+                {errors?.consumptionMode && (
+                  <div className="invalid-feedback">
+                    {errors.consumptionMode}
+                  </div>
+                )}
+                {isEditing && (
+                  <div className="form-text">
+                    Can only be changed when the item has no intake records,
+                    open work orders, or open allocations.
+                  </div>
                 )}
               </div>
 

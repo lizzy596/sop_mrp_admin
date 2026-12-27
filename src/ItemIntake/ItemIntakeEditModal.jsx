@@ -51,7 +51,10 @@ const resolveItemRules = (item, fallbackData) => {
     DEFAULT_UNIT_OF_MEASURE;
 
   const canonicalAccountingUnit = item
-    ? item?.unitOfAccounting || ""
+    ? item?.unitOfAccounting &&
+      item.unitOfAccounting !== canonicalUnitOfMeasure
+      ? item.unitOfAccounting
+      : ""
     : fallbackData?.accountingUnitOfMeasure || "";
 
   if (!item) {
@@ -137,6 +140,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [status, setStatus] = useState(DEFAULT_INTAKE_STATUS);
   const [lotNumber, setLotNumber] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
+  const [serialNumbersText, setSerialNumbersText] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
@@ -227,6 +231,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setStatus(DEFAULT_INTAKE_STATUS);
     setLotNumber("");
     setSerialNumber("");
+    setSerialNumbersText("");
     setExpirationDate("");
     setDescription("");
     setNotes("");
@@ -357,6 +362,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setStatus(data?.status || DEFAULT_INTAKE_STATUS);
       setLotNumber(data?.lotNumber || "");
       setSerialNumber(data?.serialNumber || "");
+      setSerialNumbersText(data?.serialNumber || "");
       setExpirationDate(formatDateInput(data?.expirationDate));
       setDescription(data?.description || "");
       setNotes(data?.notes || "");
@@ -391,6 +397,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     }
     if (fieldRules.serialDisabled) {
       setSerialNumber("");
+      setSerialNumbersText("");
     }
   }, [selectedItem, fieldRules, data?.id, data?.accountingUnitOfMeasure]);
 
@@ -465,7 +472,27 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       fieldErrors.lotNumber = "Lot number is required for this item";
     }
     if (fieldRules.requiresSerial && !serialNumber.trim()) {
-      fieldErrors.serialNumber = "Serial number is required for this item";
+      if (data?.id) {
+        fieldErrors.serialNumber = "Serial number is required for this item";
+      }
+    }
+
+    const serialNumbers = serialNumbersText
+      .split(/\r?\n/)
+      .map((number) => number.trim())
+      .filter(Boolean);
+    if (fieldRules.requiresSerial && !data?.id) {
+      const expectedSerialCount = Number(consumableQuantity);
+      if (
+        !Number.isInteger(expectedSerialCount) ||
+        serialNumbers.length !== expectedSerialCount
+      ) {
+        fieldErrors.serialNumbers = Number.isInteger(expectedSerialCount)
+          ? `Enter exactly ${expectedSerialCount} serial numbers, one per unit`
+          : "Serial-tracked intake quantity must be a whole number";
+      } else if (new Set(serialNumbers).size !== serialNumbers.length) {
+        fieldErrors.serialNumbers = "Serial numbers must be unique";
+      }
     }
 
     if (Object.keys(fieldErrors).length > 0) {
@@ -504,7 +531,9 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       unitConversionId: unitConversionId ? Number(unitConversionId) : null,
       status,
       lotNumber: effectiveLotNumber,
-      serialNumber: effectiveSerialNumber,
+      ...(data?.id
+        ? { serialNumber: effectiveSerialNumber }
+        : { serialNumbers: fieldRules.serialDisabled ? [] : serialNumbers }),
       expirationDate: effectiveExpirationDate,
       description: description.trim() || null,
       notes: notes.trim() || null,
@@ -526,7 +555,9 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       accountingUnitOfMeasure: normalizedAccountingUnit,
       unitConversionId: unitConversionId ? Number(unitConversionId) : null,
       lotNumber: effectiveLotNumber,
-      serialNumber: effectiveSerialNumber,
+      ...(data?.id
+        ? { serialNumber: effectiveSerialNumber }
+        : { serialNumbers: fieldRules.serialDisabled ? [] : serialNumbers }),
       expirationDate: value.expirationDate
         ? new Date(value.expirationDate).toISOString().slice(0, 10)
         : null,
@@ -569,6 +600,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     status,
     lotNumber,
     serialNumber,
+    serialNumbersText,
     expirationDate,
     description,
     notes,
@@ -782,69 +814,6 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
-              <div className="col-md-6">
-                <label
-                  htmlFor="intakeConsumableQuantityId"
-                  className="form-label"
-                >
-                  Consumable Quantity (Calculated)
-                </label>
-                <input
-                  id="intakeConsumableQuantityId"
-                  type="number"
-                  step="any"
-                  className={`form-control ${
-                    errors?.consumableQuantity ? "is-invalid" : ""
-                  }`}
-                  placeholder={
-                    consumableQuantity
-                      ? "Calculated quantity"
-                      : needsUnitConversion
-                        ? "Select conversion and enter accounting quantity"
-                        : fieldRules.canonicalAccountingUnit
-                          ? "Enter accounting quantity"
-                          : "Enter received quantity in consumable units"
-                  }
-                  value={consumableQuantity}
-                  readOnly
-                  disabled
-                />
-                {errors?.consumableQuantity && (
-                  <div className="invalid-feedback">
-                    {errors.consumableQuantity}
-                  </div>
-                )}
-                {needsUnitConversion && selectedConversion && (
-                  <div className="form-text">
-                    Calculated from accounting quantity and the selected conversion.
-                  </div>
-                )}
-              </div>
-
-              <div className="col-md-6">
-                <label
-                  htmlFor="intakeConsumableUnitOfMeasureId"
-                  className="form-label"
-                >
-                  Consumable Unit of Measure
-                </label>
-                <input
-                  id="intakeConsumableUnitOfMeasureId"
-                  type="text"
-                  readOnly
-                  disabled
-                  className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
-                    errors?.consumableUnitOfMeasure ? "is-invalid" : ""
-                  }`}
-                  value={consumableUnitOfMeasure}
-                />
-                {errors?.consumableUnitOfMeasure && (
-                  <div className="invalid-feedback">
-                    {errors.consumableUnitOfMeasure}
-                  </div>
-                )}
-              </div>
-
               {showAccountingFields && (
                 <>
                   <div className="col-md-6">
@@ -917,6 +886,69 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 </>
               )}
 
+              <div className="col-md-6">
+                <label
+                  htmlFor="intakeConsumableQuantityId"
+                  className="form-label"
+                >
+                  Consumable Quantity (Calculated)
+                </label>
+                <input
+                  id="intakeConsumableQuantityId"
+                  type="number"
+                  step="any"
+                  className={`form-control ${
+                    errors?.consumableQuantity ? "is-invalid" : ""
+                  }`}
+                  placeholder={
+                    consumableQuantity
+                      ? "Calculated quantity"
+                      : needsUnitConversion
+                        ? "Select conversion and enter accounting quantity"
+                        : fieldRules.canonicalAccountingUnit
+                          ? "Enter accounting quantity"
+                          : "Enter received quantity in consumable units"
+                  }
+                  value={consumableQuantity}
+                  readOnly
+                  disabled
+                />
+                {errors?.consumableQuantity && (
+                  <div className="invalid-feedback">
+                    {errors.consumableQuantity}
+                  </div>
+                )}
+                {needsUnitConversion && selectedConversion && (
+                  <div className="form-text">
+                    Calculated from accounting quantity and the selected conversion.
+                  </div>
+                )}
+              </div>
+
+              <div className="col-md-6">
+                <label
+                  htmlFor="intakeConsumableUnitOfMeasureId"
+                  className="form-label"
+                >
+                  Consumable Unit of Measure
+                </label>
+                <input
+                  id="intakeConsumableUnitOfMeasureId"
+                  type="text"
+                  readOnly
+                  disabled
+                  className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
+                    errors?.consumableUnitOfMeasure ? "is-invalid" : ""
+                  }`}
+                  value={consumableUnitOfMeasure}
+                />
+                {errors?.consumableUnitOfMeasure && (
+                  <div className="invalid-feedback">
+                    {errors.consumableUnitOfMeasure}
+                  </div>
+                )}
+              </div>
+
               {showLotField && (
                 <div className="col-md-6">
                   <TextInput
@@ -933,7 +965,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 </div>
               )}
 
-              {showSerialField && (
+              {showSerialField && data?.id && (
                 <div className="col-md-6">
                   <TextInput
                     id={"intakeSerialNumberId"}
@@ -946,6 +978,37 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                     setValue={setSerialNumber}
                     onFocus={() => setErrors({})}
                   />
+                </div>
+              )}
+              {showSerialField && !data?.id && (
+                <div className="col-md-6">
+                  <label htmlFor="intakeSerialNumbersId" className="form-label">
+                    Serial Numbers *
+                  </label>
+                  <textarea
+                    id="intakeSerialNumbersId"
+                    className={`form-control ${
+                      errors?.serialNumbers ? "is-invalid" : ""
+                    }`}
+                    placeholder="Enter one serial number per line"
+                    required={fieldRules.requiresSerial}
+                    disabled={fieldRules.serialDisabled}
+                    rows={4}
+                    value={serialNumbersText}
+                    onChange={(e) => setSerialNumbersText(e.target.value)}
+                    onFocus={() => setErrors({})}
+                  />
+                  {fieldRules.requiresSerial && (
+                    <div className="form-text">
+                      Enter {consumableQuantity || "the calculated quantity"} serial
+                      number(s), one for each unit received.
+                    </div>
+                  )}
+                  {errors?.serialNumbers && (
+                    <div className="invalid-feedback d-block">
+                      {errors.serialNumbers}
+                    </div>
+                  )}
                 </div>
               )}
 

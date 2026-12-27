@@ -25,32 +25,37 @@ const Allocations = () => {
     refetch,
   } = useTableData('inventory-allocations', allocationService.getAllAllocations);
 
-  const deleteById = useCallback(
-    async (id) => {
+  const runTransition = useCallback(
+    async (id, transition, description) => {
+      if (!window.confirm(`${description} allocation #${id}?`)) {
+        return;
+      }
       try {
-        await allocationService.deleteAllocation(id);
+        await transition(id);
         refetch();
       } catch (error) {
-        console.error('Failed to delete allocation:', error);
+        console.error(`Failed to ${description.toLowerCase()} allocation:`, error);
+        window.alert(
+          error?.response?.data?.message ||
+            error?.message ||
+            `Failed to ${description.toLowerCase()} allocation.`
+        );
       }
     },
     [refetch]
   );
 
-  const updateAllocationById = useCallback(
-    async (id, update) => {
-      try {
-        await allocationService.updateAllocation(id, update);
-        refetch();
-      } catch (error) {
-        console.error('Failed to update allocation:', error);
-      }
-    },
-    [refetch]
+  const returnAllocationById = useCallback(
+    (id) => runTransition(id, allocationService.returnAllocation, 'Return'),
+    [runTransition]
+  );
+  const scrapAllocationById = useCallback(
+    (id) => runTransition(id, allocationService.scrapAllocation, 'Scrap'),
+    [runTransition]
   );
 
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
-  const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } = useEditModal();
+  const { isEditOpen, setIsEditOpen } = useEditModal();
 
   const handleRefreshQuery = useCallback(() => {
     refetch();
@@ -78,10 +83,8 @@ const Allocations = () => {
               title={'Inventory Allocations'}
               columns={allocationColumns(
                 setSelectedItem,
-                deleteById,
-                updateAllocationById,
-                setSelectedEditItem,
-                setIsEditOpen
+                returnAllocationById,
+                scrapAllocationById
               )}
             />
             {(role === 'admin' || role === 'systemAdmin' || role === 'support') && (
@@ -90,10 +93,7 @@ const Allocations = () => {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => {
-                      setSelectedEditItem(null);
-                      setIsEditOpen(true);
-                    }}
+                    onClick={() => setIsEditOpen(true)}
                   >
                     Add Allocation
                   </button>
@@ -113,9 +113,9 @@ const Allocations = () => {
         <AllocationEditModal
           isOpen={isEditOpen}
           toggle={() => setIsEditOpen((prev) => !prev)}
-          data={selectedEditItem}
+          data={null}
           handleSubmit={handleRefreshQuery}
-          title={selectedEditItem ? 'Edit Allocation' : 'Add Allocation'}
+          title={'Add Allocation'}
         />
       </div>
     </SearchDataProvider>

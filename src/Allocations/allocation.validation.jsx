@@ -1,9 +1,7 @@
-import { object, string, number } from "yup";
+import { array, object, string, number } from "yup";
 import { validate } from "../shared/validation/validate";
 
-const MOVEMENT_TYPES = ["ISSUED", "CHECKED_OUT", "RETURNED", "SCRAPPED"];
-const CREATE_MOVEMENT_TYPES = ["ISSUED", "CHECKED_OUT"];
-const ALLOCATION_STATUSES = ["OPEN", "CONSUMED", "RETURNED", "SCRAPPED"];
+const ALLOCATION_TYPES = ["ISSUED", "CHECKED_OUT"];
 const UNIT_OF_MEASURE_VALUES = [
   "EA",
   "PCS",
@@ -85,8 +83,8 @@ const createAllocationSchema = object({
     .max(255)
     .nullable()
     .default(null),
-  movementType: string()
-    .oneOf(CREATE_MOVEMENT_TYPES)
+  allocationType: string()
+    .oneOf(ALLOCATION_TYPES)
     .required()
     .default("ISSUED"),
   consumableQuantity: number()
@@ -99,56 +97,6 @@ const createAllocationSchema = object({
     .oneOf([...UNIT_OF_MEASURE_VALUES, null])
     .nullable()
     .default(null),
-  accountingQuantity: number()
-    .transform(toNullableNumber)
-    .moreThan(0, "Accounting quantity must be greater than 0")
-    .required("Accounting quantity is required"),
-  accountingUnitOfMeasure: string()
-    .transform(toNullableString)
-    .oneOf(UNIT_OF_MEASURE_VALUES)
-    .required("Accounting unit of measure is required"),
-  status: string()
-    .oneOf(["OPEN"])
-    .required()
-    .default("OPEN"),
-  notes: string()
-    .transform(toNullableString)
-    .max(2000)
-    .nullable()
-    .default(null),
-});
-
-const updateAllocationSchema = object({
-  intakeId: number()
-    .transform(toNullableNumber)
-    .integer()
-    .positive()
-    .nullable()
-    .default(null),
-  workOrderId: number()
-    .transform(toNullableNumber)
-    .integer()
-    .positive()
-    .nullable()
-    .default(null),
-  assignedToEmail: string()
-    .transform(toNullableString)
-    .email("Must be a valid email")
-    .max(255)
-    .nullable()
-    .default(null),
-  movementType: string()
-    .oneOf(MOVEMENT_TYPES)
-    .required()
-    .default("ISSUED"),
-  consumableQuantity: number()
-    .transform(toNullableNumber)
-    .moreThan(0, "Consumable quantity must be greater than 0")
-    .required("Consumable quantity is required"),
-  consumableUnitOfMeasure: string()
-    .oneOf(UNIT_OF_MEASURE_VALUES)
-    .required()
-    .default("EA"),
   accountingQuantity: accountingPairTest(
     number()
       .transform(toNullableNumber)
@@ -159,25 +107,24 @@ const updateAllocationSchema = object({
   accountingUnitOfMeasure: accountingPairTest(
     string()
       .transform(toNullableString)
-      .oneOf(UNIT_OF_MEASURE_VALUES)
+      .oneOf([...UNIT_OF_MEASURE_VALUES, null])
       .nullable()
       .default(null)
   ),
-  status: string()
-    .oneOf(ALLOCATION_STATUSES)
-    .required()
-    .default("OPEN"),
+  lotNumbers: array().of(string().trim().required()).default([]),
+  serialNumbers: array().of(string().trim().required()).default([]),
   notes: string()
     .transform(toNullableString)
     .max(2000)
     .nullable()
     .default(null),
-});
+}).test(
+  "quantity-provided",
+  "Provide a consumable or accounting quantity",
+  (values) =>
+    values?.consumableQuantity != null || values?.accountingQuantity != null
+);
 
 export const createAllocationValidate = (obj) => {
   return validate(createAllocationSchema, obj);
-};
-
-export const updateAllocationValidate = (obj) => {
-  return validate(updateAllocationSchema, obj);
 };

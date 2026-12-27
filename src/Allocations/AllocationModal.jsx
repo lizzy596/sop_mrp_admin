@@ -1,3 +1,9 @@
+const formatDateTime = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+};
+
 const AllocationModal = ({ isOpen, toggle, data, title }) => {
   return (
     <div
@@ -22,40 +28,27 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
           <div className="modal-body">
             <form className="row g-3">
               <div className="col-md-6">
-                <label htmlFor="inputItemId" className="form-label">
-                  Item ID
+                <label htmlFor="inputItemNumber" className="form-label">
+                  Item Number
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputItemId"
-                  value={data?.itemId ?? ""}
+                  id="inputItemNumber"
+                  value={data?.itemNumber ?? ""}
                   readOnly
                   disabled
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="inputMovementType" className="form-label">
-                  Movement Type
+                <label htmlFor="inputAllocationType" className="form-label">
+                  Allocation Type
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputMovementType"
-                  value={data?.movementType ?? ""}
-                  readOnly
-                  disabled
-                />
-              </div>
-              <div className="col-md-6">
-                <label htmlFor="inputStatus" className="form-label">
-                  Status
-                </label>
-                <input
-                  type="text"
-                  className="form-control"
-                  id="inputStatus"
-                  value={data?.status ?? ""}
+                  id="inputAllocationType"
+                  value={data?.allocationType ?? ""}
                   readOnly
                   disabled
                 />
@@ -108,6 +101,32 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   className="form-control"
                   id="inputIntakeId"
                   value={data?.intakeId ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputLotNumbers" className="form-label">
+                  Lot Number(s)
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputLotNumbers"
+                  value={data?.lotNumbers?.join(", ") ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputSerialNumbers" className="form-label">
+                  Serial Number(s)
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputSerialNumbers"
+                  value={data?.serialNumbers?.join(", ") ?? ""}
                   readOnly
                   disabled
                 />
@@ -172,7 +191,33 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   type="text"
                   className="form-control"
                   id="inputIssuedAt"
-                  value={data?.issuedAt ?? ""}
+                  value={formatDateTime(data?.issuedAt)}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputCheckedOutAt" className="form-label">
+                  Checked Out At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputCheckedOutAt"
+                  value={formatDateTime(data?.checkedOutAt)}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputReturnedAt" className="form-label">
+                  Returned At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputReturnedAt"
+                  value={formatDateTime(data?.returnedAt)}
                   readOnly
                   disabled
                 />
@@ -185,7 +230,7 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   type="text"
                   className="form-control"
                   id="inputUpdatedAt"
-                  value={data?.updatedAt ?? ""}
+                  value={formatDateTime(data?.updatedAt)}
                   readOnly
                   disabled
                 />
