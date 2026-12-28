@@ -129,6 +129,7 @@ const WorkOrders = () => {
     async (id, update) => {
       if (!update) return null;
       const res = await workOrderService.updateWorkOrder(id, update);
+      console.log('response when editing work order', res.data)
       await refetch();
       return res?.data;
     },

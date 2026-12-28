@@ -57,12 +57,19 @@ const toIsoDateString = (dateValue) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
 };
 
-const extractList = (source, keys) => {
-  if (Array.isArray(source)) return source;
-  for (const key of keys) {
-    if (Array.isArray(source?.[key])) return source[key];
-    if (Array.isArray(source?.[key]?.results)) return source[key].results;
-    if (Array.isArray(source?.[key]?.content)) return source[key].content;
+const extractList = (source, keys = []) => {
+  const listKeys = [...new Set([...keys, "results", "content", "items", "data"])];
+  for (const candidate of [source, source?.data]) {
+    if (Array.isArray(candidate)) return candidate;
+    for (const key of listKeys) {
+      if (Array.isArray(candidate?.[key])) return candidate[key];
+      if (Array.isArray(candidate?.[key]?.results)) {
+        return candidate[key].results;
+      }
+      if (Array.isArray(candidate?.[key]?.content)) {
+        return candidate[key].content;
+      }
+    }
   }
   return [];
 };
