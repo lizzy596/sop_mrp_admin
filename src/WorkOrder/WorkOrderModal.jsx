@@ -38,6 +38,27 @@ const formatQuantity = (value) => {
   return value;
 };
 
+const getTrackingNumbersForReconciliation = (rec) => {
+  const fromArray = (arr, fallback) => {
+    if (Array.isArray(arr) && arr.length > 0) {
+      return arr
+        .map((v) => String(v ?? "").trim())
+        .filter((v) => v.length > 0);
+    }
+    if (fallback !== null && fallback !== undefined && String(fallback).trim() !== "") {
+      return String(fallback)
+        .split(",")
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0);
+    }
+    return [];
+  };
+
+  const serials = fromArray(rec?.serialNumbers, rec?.serialNumber);
+  const lots = fromArray(rec?.lotNumbers, rec?.lotNumber);
+  return { serials, lots };
+};
+
 const WorkOrderModal = ({
   isOpen,
   toggle,
@@ -294,32 +315,65 @@ const WorkOrderModal = ({
                           <th>UOM</th>
                           <th>Qty Needed</th>
                           <th>Qty Used</th>
+                          <th>Lot / Serial Numbers</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {reconciliations.map((rec, index) => (
-                          <tr
-                            key={
-                              rec?.id ?? `${rec?.componentItemId ?? "comp"}-${index}`
-                            }
-                          >
-                            <td>
-                              {rec?.componentItemNumber ??
-                                (rec?.componentItemId != null
-                                  ? `Item #${rec.componentItemId}`
-                                  : "—")}
-                            </td>
-                            <td>{rec?.componentUom ?? "EA"}</td>
-                            <td>{formatQuantity(rec?.expectedQuantity)}</td>
-                            <td>
-                              {rec?.actualQuantityUsed !== null &&
-                              rec?.actualQuantityUsed !== undefined &&
-                              rec?.actualQuantityUsed !== ""
-                                ? rec.actualQuantityUsed
-                                : "Not entered"}
-                            </td>
-                          </tr>
-                        ))}
+                        {reconciliations.map((rec, index) => {
+                          const { serials, lots } =
+                            getTrackingNumbersForReconciliation(rec);
+                          const hasTracking =
+                            serials.length > 0 || lots.length > 0;
+
+                          return (
+                            <tr
+                              key={
+                                rec?.id ??
+                                `${rec?.componentItemId ?? "comp"}-${index}`
+                              }
+                            >
+                              <td>
+                                {rec?.componentItemNumber ??
+                                  (rec?.componentItemId != null
+                                    ? `Item #${rec.componentItemId}`
+                                    : "—")}
+                              </td>
+                              <td>{rec?.componentUom ?? "EA"}</td>
+                              <td>{formatQuantity(rec?.expectedQuantity)}</td>
+                              <td>
+                                {rec?.actualQuantityUsed !== null &&
+                                rec?.actualQuantityUsed !== undefined &&
+                                rec?.actualQuantityUsed !== ""
+                                  ? rec.actualQuantityUsed
+                                  : "Not entered"}
+                              </td>
+                              <td>
+                                {hasTracking ? (
+                                  <div className="d-flex flex-wrap gap-1">
+                                    {lots.map((lot) => (
+                                      <span
+                                        key={`lot-${lot}`}
+                                        className="badge bg-light text-dark border"
+                                      >
+                                        Lot: {lot}
+                                      </span>
+                                    ))}
+                                    {serials.map((serial) => (
+                                      <span
+                                        key={`sn-${serial}`}
+                                        className="badge bg-light text-dark border"
+                                      >
+                                        SN: {serial}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

@@ -1,3 +1,10 @@
+import { CONSUMPTION_MODE_OPTIONS } from "./item.constants";
+
+const getConsumptionModeLabel = (value) =>
+  CONSUMPTION_MODE_OPTIONS.find((option) => option.value === value)?.label ??
+  value ??
+  "";
+
 const ItemModal = ({ isOpen, toggle, data, title }) => {
   return (
     <div
@@ -82,6 +89,19 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                   className="form-control"
                   id="inputAccountingQuantity"
                   value={data?.accountingQuantity ?? "-"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputConsumptionMode" className="form-label">
+                  Consumption Mode
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputConsumptionMode"
+                  value={getConsumptionModeLabel(data?.consumptionMode)}
                   readOnly
                   disabled
                 />

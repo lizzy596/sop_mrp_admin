@@ -1,5 +1,10 @@
 import authService from '../Auth/auth.service';
+import { CONSUMPTION_MODE_OPTIONS } from './item.constants';
 
+const getConsumptionModeLabel = (value) =>
+  CONSUMPTION_MODE_OPTIONS.find((option) => option.value === value)?.label ??
+  value ??
+  '-';
 
 const itemColumns = (
   setView,
@@ -26,11 +31,15 @@ const itemColumns = (
       selector: (row) => <span className="name-text">{row?.itemType}</span>,
       sortable: true,
     },
-{
-      name: 'Qty',
+    {
+      name: 'Qty / UOM',
       field: 'quantity',
-      width: '95px',
-      selector: (row) => <span className="name-text">{row?.quantity ?? 0}</span>,
+      width: '125px',
+      selector: (row) => (
+        <span className="name-text">
+          {row?.quantity ?? 0}/{row?.unitOfMeasure ?? 'EA'}
+        </span>
+      ),
       sortable: true,
     },
 
@@ -52,28 +61,17 @@ const itemColumns = (
       sortable: true,
     },
     {
-      name: 'UOM',
-      field: 'unitOfMeasure',
-      width: '95px',
-      selector: (row) => <span className="name-text">{row?.unitOfMeasure ?? 'EA'}</span>,
-      sortable: true,
-    },
-        {
-      name: 'Acc Qty',
+      name: 'Acc Qty / UOA',
       field: 'accountingQuantity',
-      width: '95px',
-      selector: (row) => <span className="name-text">{row?.accountingQuantity ?? '-'}</span>,
+      width: '145px',
+      selector: (row) => (
+        <span className="name-text">
+          {row?.accountingQuantity ?? '-'}/{row?.unitOfAccounting ?? '-'}
+        </span>
+      ),
       sortable: true,
     },
 
-
-    {
-      name: 'UOA',
-      field: 'unitOfAccounting',
-      width: '95px',
-      selector: (row) => <span className="name-text">{row?.unitOfAccounting ?? '-'}</span>,
-      sortable: true,
-    },
     {
       name: 'Tracked By',
       field: 'trackedBy',
@@ -87,6 +85,17 @@ const itemColumns = (
       width: '95px',
       selector: (row) => (
         <span className="name-text">{row?.hasExpiry ? 'Yes' : 'No'}</span>
+      ),
+      sortable: true,
+    },
+        {
+      name: 'Consumption Mode',
+      field: 'consumptionMode',
+      width: '190px',
+      selector: (row) => (
+        <span className="name-text">
+          {getConsumptionModeLabel(row?.consumptionMode)}
+        </span>
       ),
       sortable: true,
     },

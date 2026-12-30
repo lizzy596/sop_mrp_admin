@@ -21,6 +21,7 @@ const UNIT_OF_MEASURE_OPTIONS = [
   "CASE",
   "PACK",
   "ROLL",
+  "TUBE",
   "KG",
   "G",
   "LB",
@@ -108,6 +109,58 @@ const getAvailableTrackingOptions = (intakes, trackedBy) => {
     }));
 };
 
+const normalizeTrackingList = (list, fallbackString) => {
+  if (Array.isArray(list) && list.length > 0) {
+    return list
+      .map((value) => String(value ?? "").trim())
+      .filter((value) => value.length > 0);
+  }
+  if (hasValue(fallbackString)) {
+    return String(fallbackString)
+      .split(",")
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+  }
+  return [];
+};
+
+const getAdditionalTrackedQuantity = (rec) => {
+  if (
+    !["LOT", "SERIAL"].includes(rec?.trackedBy) ||
+    rec?.consumptionMode === "ALLOCATION_ONLY"
+  ) {
+    return 0;
+  }
+
+  const baselineDeducted = Number(rec?.deductedQuantity ?? 0);
+  if (!Number.isFinite(baselineDeducted) || baselineDeducted <= 0) {
+    return 0;
+  }
+
+  const rawQty = String(rec?.actualQuantityUsed ?? "").trim();
+  const effectiveQty =
+    rawQty !== ""
+      ? Number(rawQty)
+      : hasValue(rec?.expectedQuantity)
+        ? Number(rec.expectedQuantity)
+        : NaN;
+
+  if (Number.isNaN(effectiveQty) || effectiveQty <= baselineDeducted) {
+    return 0;
+  }
+
+  return Number((effectiveQty - baselineDeducted).toFixed(4));
+};
+
+const getSelectedLotsAvailableQty = (intakes, selectedLots) => {
+  const lotSet = new Set(selectedLots);
+  return intakes.reduce((sum, intake) => {
+    const lot = String(intake?.lotNumber ?? "").trim();
+    if (!lot || !lotSet.has(lot)) return sum;
+    return sum + Number(intake?.consumableQuantity ?? 0);
+  }, 0);
+};
+
 const normalizeStatus = (rawStatus) => {
   const upper = String(rawStatus || "").toUpperCase();
   return WORK_ORDER_STATUSES.includes(upper) ? upper : "RELEASED";
@@ -151,7 +204,18 @@ const buildInitialState = (data) => {
         componentItemId: rec?.componentItemId ?? null,
         componentItemNumber: rec?.componentItemNumber ?? "—",
         trackedBy: String(rec?.trackedBy ?? "UNTRACKED").toUpperCase(),
+        consumptionMode: String(
+          rec?.consumptionMode ?? "WORK_ORDER_DEDUCTED"
+        ).toUpperCase(),
         requireUserSpecifiedTracking: Boolean(rec?.requireUserSpecifiedTracking),
+        deductedQuantity: hasValue(rec?.deductedQuantity)
+          ? Number(rec.deductedQuantity)
+          : 0,
+        lotNumbers: normalizeTrackingList(rec?.lotNumbers, rec?.lotNumber),
+        serialNumbers: normalizeTrackingList(
+          rec?.serialNumbers,
+          rec?.serialNumber
+        ),
         componentUom: rec?.componentUom ?? "EA",
         expectedQuantity: rec?.expectedQuantity,
         actualQuantityUsed: initialQty !== "" ? String(initialQty) : "",
@@ -200,6 +264,8 @@ const EditWorkOrderModal = ({
   const [error, setError] = useState(null);
   const [trackingOptionsByItemId, setTrackingOptionsByItemId] = useState({});
   const [trackingSelections, setTrackingSelections] = useState({});
+  const [additionalTrackingSelections, setAdditionalTrackingSelections] =
+    useState({});
   const [isLoadingTrackingOptions, setIsLoadingTrackingOptions] = useState(false);
   const [trackingLoadError, setTrackingLoadError] = useState("");
 
@@ -210,26 +276,99 @@ const EditWorkOrderModal = ({
       setError(null);
       setTrackingOptionsByItemId({});
       setTrackingSelections({});
+      setAdditionalTrackingSelections({});
       setTrackingLoadError("");
     }
   }, [isOpen, data]);
 
-  useEffect(() => {
-    const isStartingReleasedOrder =
-      isOpen &&
-      normalizeStatus(workOrder.status) === "RELEASED" &&
-      normalizeStatus(form.status) === "IN_PROGRESS";
-    const requiredRows = sourceReconciliations.filter(
-      (rec) =>
-        rec?.requireUserSpecifiedTracking &&
-        ["LOT", "SERIAL"].includes(String(rec?.trackedBy ?? "").toUpperCase())
-    );
+  const normalizedWorkOrderStatus = normalizeStatus(workOrder.status);
+  const normalizedFormStatus = normalizeStatus(form.status);
+  const isStartingReleasedOrder =
+    isOpen &&
+    normalizedWorkOrderStatus === "RELEASED" &&
+    normalizedFormStatus === "IN_PROGRESS";
+  const isAdditionalTrackingActive =
+    isOpen &&
+    (normalizedWorkOrderStatus === "IN_PROGRESS" ||
+      normalizedWorkOrderStatus === "ON_HOLD") &&
+    normalizedFormStatus !== "CANCELLED";
 
-    if (!isStartingReleasedOrder || requiredRows.length === 0) {
-      setTrackingOptionsByItemId({});
+  const trackingRowsToLoad = useMemo(() => {
+    const byItemId = new Map();
+
+    if (isStartingReleasedOrder) {
+      for (const rec of sourceReconciliations) {
+        if (
+          rec?.requireUserSpecifiedTracking &&
+          ["LOT", "SERIAL"].includes(
+            String(rec?.trackedBy ?? "").toUpperCase()
+          ) &&
+          String(rec?.consumptionMode ?? "").toUpperCase() !==
+            "ALLOCATION_ONLY" &&
+          rec?.componentItemId != null
+        ) {
+          byItemId.set(String(rec.componentItemId), {
+            componentItemId: rec.componentItemId,
+            componentItemNumber: rec.componentItemNumber,
+          });
+        }
+      }
+    }
+
+    if (isAdditionalTrackingActive) {
+      for (const rec of form.reconciliations) {
+        if (
+          getAdditionalTrackedQuantity(rec) > 0 &&
+          rec?.componentItemId != null
+        ) {
+          byItemId.set(String(rec.componentItemId), {
+            componentItemId: rec.componentItemId,
+            componentItemNumber: rec.componentItemNumber,
+          });
+        }
+      }
+    }
+
+    return Array.from(byItemId.values());
+  }, [
+    isStartingReleasedOrder,
+    isAdditionalTrackingActive,
+    sourceReconciliations,
+    form.reconciliations,
+  ]);
+
+  const trackingRowsKey = useMemo(
+    () =>
+      trackingRowsToLoad
+        .map((row) => `${row.componentItemId}:${row.componentItemNumber ?? ""}`)
+        .sort()
+        .join("|"),
+    [trackingRowsToLoad]
+  );
+
+  useEffect(() => {
+    if (!isStartingReleasedOrder) {
+      setTrackingSelections({});
+    }
+  }, [isStartingReleasedOrder]);
+
+  useEffect(() => {
+    if (!isAdditionalTrackingActive) {
+      setAdditionalTrackingSelections({});
+    }
+  }, [isAdditionalTrackingActive]);
+
+  useEffect(() => {
+    if (!isOpen || trackingRowsToLoad.length === 0) {
       setIsLoadingTrackingOptions(false);
       setTrackingLoadError("");
-      if (!isStartingReleasedOrder) setTrackingSelections({});
+      return undefined;
+    }
+
+    const missingRows = trackingRowsToLoad.filter(
+      (row) => trackingOptionsByItemId[String(row.componentItemId)] === undefined
+    );
+    if (missingRows.length === 0) {
       return undefined;
     }
 
@@ -239,9 +378,11 @@ const EditWorkOrderModal = ({
       setTrackingLoadError("");
       try {
         const results = await Promise.all(
-          requiredRows.map(async (rec) => {
+          missingRows.map(async (rec) => {
             if (!rec?.componentItemNumber || rec?.componentItemId == null) {
-              throw new Error("A tracked BOM component is missing its item details.");
+              throw new Error(
+                "A tracked BOM component is missing its item details."
+              );
             }
             const response = await itemIntakeService.getItemIntakes(
               rec.componentItemNumber,
@@ -249,7 +390,8 @@ const EditWorkOrderModal = ({
             );
             if (response?.isError) {
               throw new Error(
-                response?.data?.message || "Failed to load available item intakes."
+                response?.data?.message ||
+                  "Failed to load available item intakes."
               );
             }
             const intakes = extractList(response).filter(
@@ -259,12 +401,17 @@ const EditWorkOrderModal = ({
           })
         );
         if (active) {
-          setTrackingOptionsByItemId(Object.fromEntries(results));
+          setTrackingOptionsByItemId((previous) => ({
+            ...previous,
+            ...Object.fromEntries(results),
+          }));
         }
       } catch (loadError) {
-        console.error("Failed to load available work order tracking numbers:", loadError);
+        console.error(
+          "Failed to load available work order tracking numbers:",
+          loadError
+        );
         if (active) {
-          setTrackingOptionsByItemId({});
           setTrackingLoadError(
             loadError?.response?.data?.message ||
               loadError?.message ||
@@ -280,7 +427,8 @@ const EditWorkOrderModal = ({
     return () => {
       active = false;
     };
-  }, [isOpen, workOrder.status, form.status, sourceReconciliations]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, trackingRowsKey]);
 
   // Prevent background page scrolling while modal is open
   useEffect(() => {
@@ -298,6 +446,20 @@ const EditWorkOrderModal = ({
   };
 
   const handleReconciliationChange = (index, field, value) => {
+    const currentRow = form.reconciliations[index];
+    if (field === "actualQuantityUsed" && currentRow?.componentItemId != null) {
+      const updatedRow = { ...currentRow, [field]: value };
+      if (getAdditionalTrackedQuantity(updatedRow) <= 0) {
+        setAdditionalTrackingSelections((previous) => {
+          const key = String(currentRow.componentItemId);
+          if (!(key in previous)) return previous;
+          const next = { ...previous };
+          delete next[key];
+          return next;
+        });
+      }
+    }
+
     setForm((prev) => {
       const nextReconciliations = prev.reconciliations.map((item, idx) =>
         idx === index ? { ...item, [field]: value } : item
@@ -322,11 +484,24 @@ const EditWorkOrderModal = ({
       return;
     }
 
-    const isStartingReleasedOrder =
+    if (
+      normalizeStatus(form.status) === "COMPLETED" &&
+      (!hasValue(form.completedQuantity) || parsedCompleted <= 0)
+    ) {
+      setError("Enter a completed quantity greater than 0 to complete this work order.");
+      return;
+    }
+
+    const startingReleasedOrder =
       normalizeStatus(workOrder.status) === "RELEASED" &&
       normalizeStatus(form.status) === "IN_PROGRESS";
+    const additionalTrackingEnabled =
+      (normalizeStatus(workOrder.status) === "IN_PROGRESS" ||
+        normalizeStatus(workOrder.status) === "ON_HOLD") &&
+      normalizeStatus(form.status) !== "CANCELLED";
+
     const componentIntakeSelections = {};
-    if (isStartingReleasedOrder) {
+    if (startingReleasedOrder) {
       if (isLoadingTrackingOptions || trackingLoadError) {
         setError(
           trackingLoadError ||
@@ -338,7 +513,8 @@ const EditWorkOrderModal = ({
       for (const rec of form.reconciliations) {
         if (
           !rec.requireUserSpecifiedTracking ||
-          !["LOT", "SERIAL"].includes(rec.trackedBy)
+          !["LOT", "SERIAL"].includes(rec.trackedBy) ||
+          rec.consumptionMode === "ALLOCATION_ONLY"
         ) {
           continue;
         }
@@ -369,6 +545,17 @@ const EditWorkOrderModal = ({
       }
     }
 
+    const hasAdditionalTrackedRows =
+      additionalTrackingEnabled &&
+      form.reconciliations.some((rec) => getAdditionalTrackedQuantity(rec) > 0);
+    if (hasAdditionalTrackedRows && (isLoadingTrackingOptions || trackingLoadError)) {
+      setError(
+        trackingLoadError ||
+          "Wait for available lot or serial numbers to finish loading."
+      );
+      return;
+    }
+
     const assignedTo = form.assignedTo === "" ? null : Number(form.assignedTo);
     const trimmedNotes = form.notes.trim();
 
@@ -395,6 +582,56 @@ const EditWorkOrderModal = ({
         return;
       }
 
+      const additionalQty = additionalTrackingEnabled
+        ? getAdditionalTrackedQuantity(rec)
+        : 0;
+      const additionalSelection =
+        additionalTrackingSelections[String(rec.componentItemId)] ?? [];
+
+      if (additionalQty > 0) {
+        if (rec.trackedBy === "SERIAL") {
+          if (!Number.isInteger(additionalQty) || additionalQty <= 0) {
+            setError(
+              `Serial-tracked item ${rec.componentItemNumber} requires a whole-number quantity used.`
+            );
+            return;
+          }
+          if (
+            (rec.requireUserSpecifiedTracking || additionalSelection.length > 0) &&
+            additionalSelection.length !== additionalQty
+          ) {
+            setError(
+              `Select exactly ${additionalQty} additional available serial number(s) for ${rec.componentItemNumber}.`
+            );
+            return;
+          }
+        } else if (rec.trackedBy === "LOT") {
+          if (
+            rec.requireUserSpecifiedTracking &&
+            additionalSelection.length === 0
+          ) {
+            setError(
+              `Select one or more available lots for the additional ${additionalQty} ${rec.componentUom} of ${rec.componentItemNumber}.`
+            );
+            return;
+          }
+          if (additionalSelection.length > 0) {
+            const intakes =
+              trackingOptionsByItemId[String(rec.componentItemId)] ?? [];
+            const availableQty = getSelectedLotsAvailableQty(
+              intakes,
+              additionalSelection
+            );
+            if (availableQty + 1e-9 < additionalQty) {
+              setError(
+                `Selected lot(s) for ${rec.componentItemNumber} only have ${availableQty} available; need ${additionalQty} more.`
+              );
+              return;
+            }
+          }
+        }
+      }
+
       const trimmedRecNotes = String(rec.notes ?? "").trim();
 
       reconciliationUpdates.push({
@@ -403,6 +640,14 @@ const EditWorkOrderModal = ({
         componentUom: rec.componentUom || "EA",
         actualQuantityUsed: numQty,
         notes: trimmedRecNotes.length > 0 ? trimmedRecNotes : null,
+        ...(additionalQty > 0 && additionalSelection.length > 0
+          ? {
+              additionalLotNumbers:
+                rec.trackedBy === "LOT" ? additionalSelection : [],
+              additionalSerialNumbers:
+                rec.trackedBy === "SERIAL" ? additionalSelection : [],
+            }
+          : {}),
       });
     }
 
@@ -416,7 +661,7 @@ const EditWorkOrderModal = ({
       dueBy: toIsoDateString(form.dueBy),
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
       reconciliations: reconciliationUpdates,
-      ...(isStartingReleasedOrder ? { componentIntakeSelections } : {}),
+      ...(startingReleasedOrder ? { componentIntakeSelections } : {}),
     };
 
     const submitHandler = onSubmit || handleSubmit;
@@ -718,14 +963,19 @@ const EditWorkOrderModal = ({
                           {form.reconciliations.map((rec, index) => {
                             const requiresSelection =
                               rec.requireUserSpecifiedTracking &&
-                              ["LOT", "SERIAL"].includes(rec.trackedBy);
-                            const selectionIsActive =
-                              normalizeStatus(workOrder.status) === "RELEASED" &&
-                              normalizeStatus(form.status) === "IN_PROGRESS";
+                              ["LOT", "SERIAL"].includes(rec.trackedBy) &&
+                              rec.consumptionMode !== "ALLOCATION_ONLY";
                             const trackingOptions = getAvailableTrackingOptions(
                               trackingOptionsByItemId[String(rec.componentItemId)] ?? [],
                               rec.trackedBy
                             );
+                            const additionalQty = isAdditionalTrackingActive
+                              ? getAdditionalTrackedQuantity(rec)
+                              : 0;
+                            const recordedNumbers =
+                              rec.trackedBy === "SERIAL"
+                                ? rec.serialNumbers
+                                : rec.lotNumbers;
 
                             return (
                             <tr key={rec.key}>
@@ -753,7 +1003,7 @@ const EditWorkOrderModal = ({
                               </td>
                               <td>{formatQuantity(rec.expectedQuantity)}</td>
                               <td>
-                                {requiresSelection && selectionIsActive ? (
+                                {requiresSelection && isStartingReleasedOrder ? (
                                   <>
                                     <select
                                       className="form-select form-select-sm"
@@ -796,12 +1046,108 @@ const EditWorkOrderModal = ({
                                         : "Select one or more lots to issue from."}
                                     </small>
                                   </>
-                                ) : requiresSelection ? (
-                                  <span className="text-muted">
-                                    Required when starting work
-                                  </span>
                                 ) : (
-                                  "Automatic FIFO / FEFO"
+                                  <>
+                                    {recordedNumbers.length > 0 && (
+                                      <div className={additionalQty > 0 ? "mb-2" : ""}>
+                                        <small className="text-muted d-block">
+                                          Recorded{" "}
+                                          {rec.trackedBy === "SERIAL"
+                                            ? "serial(s)"
+                                            : "lot(s)"}
+                                          :
+                                        </small>
+                                        <div className="d-flex flex-wrap gap-1 mt-1">
+                                          {recordedNumbers.map((num) => (
+                                            <span
+                                              key={num}
+                                              className="badge bg-light text-dark border"
+                                            >
+                                              {num}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {additionalQty > 0 ? (
+                                      <div>
+                                        <select
+                                          className="form-select form-select-sm"
+                                          multiple
+                                          aria-label={`${rec.componentItemNumber} additional ${rec.trackedBy.toLowerCase()} numbers`}
+                                          value={
+                                            additionalTrackingSelections[
+                                              String(rec.componentItemId)
+                                            ] ?? []
+                                          }
+                                          onChange={(event) =>
+                                            setAdditionalTrackingSelections(
+                                              (previous) => ({
+                                                ...previous,
+                                                [String(rec.componentItemId)]:
+                                                  Array.from(
+                                                    event.target.selectedOptions,
+                                                    (option) => option.value
+                                                  ),
+                                              })
+                                            )
+                                          }
+                                          disabled={
+                                            isLoadingTrackingOptions ||
+                                            Boolean(trackingLoadError) ||
+                                            trackingOptions.length === 0
+                                          }
+                                        >
+                                          {trackingOptions.length === 0 && (
+                                            <option value="" disabled>
+                                              {isLoadingTrackingOptions
+                                                ? "Loading available numbers..."
+                                                : "No available numbers"}
+                                            </option>
+                                          )}
+                                          {trackingOptions.map((option) => (
+                                            <option
+                                              key={option.value}
+                                              value={option.value}
+                                            >
+                                              {option.label}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        <small
+                                          className={
+                                            rec.trackedBy === "SERIAL" &&
+                                            !Number.isInteger(additionalQty)
+                                              ? "text-danger"
+                                              : "text-muted"
+                                          }
+                                        >
+                                          {rec.trackedBy === "SERIAL"
+                                            ? !Number.isInteger(additionalQty)
+                                              ? "Serial-tracked items require a whole-number quantity."
+                                              : `Select ${additionalQty} additional serial number(s) to consume${
+                                                  rec.requireUserSpecifiedTracking
+                                                    ? "."
+                                                    : " (optional; FIFO/FEFO if blank)."
+                                                }`
+                                            : `Select lot(s) for +${additionalQty} ${rec.componentUom} to consume${
+                                                rec.requireUserSpecifiedTracking
+                                                  ? "."
+                                                  : " (optional; FIFO/FEFO if blank)."
+                                              }`}
+                                        </small>
+                                      </div>
+                                    ) : recordedNumbers.length === 0 ? (
+                                      requiresSelection ? (
+                                        <span className="text-muted">
+                                          Required when starting work
+                                        </span>
+                                      ) : (
+                                        "Automatic FIFO / FEFO"
+                                      )
+                                    ) : null}
+                                  </>
                                 )}
                               </td>
                               <td>
