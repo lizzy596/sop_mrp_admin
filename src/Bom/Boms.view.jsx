@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import useEditModal from '../shared/hooks/useEditModal';
 import { DataTableCard } from '../shared/components';
 import BomEditModal from './BomEditModal';
@@ -12,6 +12,7 @@ import bomService from './bom.service';
 
 const Boms = () => {
   const role = authService.userValue?.role;
+  const [actionError, setActionError] = useState('');
   const {
     data,
     page,
@@ -35,12 +36,18 @@ const Boms = () => {
 
   const getBomDetails = useCallback(
     async (id) => {
+      setActionError('');
       try {
         const res = await bomService.getBomById(id);
+        if (res?.isError) {
+          setActionError(res?.data?.message || 'Failed to load BOM details.');
+          return;
+        }
         setSelectedItem(res.data);
         setIsOpen(true);
       } catch (error) {
         console.error('Failed to load BOM details:', error);
+        setActionError(error?.message || 'Failed to load BOM details.');
       }
     },
     [setSelectedItem, setIsOpen]
@@ -48,12 +55,18 @@ const Boms = () => {
 
   const editBomDetails = useCallback(
     async (id) => {
+      setActionError('');
       try {
         const res = await bomService.getBomById(id);
+        if (res?.isError) {
+          setActionError(res?.data?.message || 'Failed to load BOM for editing.');
+          return;
+        }
         setSelectedEditItem(res.data);
         setIsEditOpen(true);
       } catch (error) {
         console.error('Failed to load BOM for editing:', error);
+        setActionError(error?.message || 'Failed to load BOM for editing.');
       }
     },
     [setSelectedEditItem, setIsEditOpen]
@@ -61,11 +74,17 @@ const Boms = () => {
 
   const deleteById = useCallback(
     async (id) => {
+      setActionError('');
       try {
-        await bomService.deleteBom(id);
+        const res = await bomService.deleteBom(id);
+        if (res?.isError) {
+          setActionError(res?.data?.message || 'Failed to delete BOM.');
+          return;
+        }
         await refetch();
       } catch (error) {
         console.error('Failed to delete BOM:', error);
+        setActionError(error?.message || 'Failed to delete BOM.');
       }
     },
     [refetch]
@@ -73,17 +92,24 @@ const Boms = () => {
 
   const updateBomById = useCallback(
     async (id, update) => {
+      setActionError('');
       try {
-        await bomService.updateBom(id, update);
+        const res = await bomService.updateBom(id, update);
+        if (res?.isError) {
+          setActionError(res?.data?.message || 'Failed to update BOM.');
+          return;
+        }
         await refetch();
       } catch (error) {
         console.error('Failed to update BOM:', error);
+        setActionError(error?.message || 'Failed to update BOM.');
       }
     },
     [refetch]
   );
 
   const handleRefreshQuery = useCallback(() => {
+    setActionError('');
     refetch();
   }, [refetch]);
 
@@ -105,6 +131,20 @@ const Boms = () => {
       <div className="container-fluid px-1 px-sm-2 mt-2 mt-md-3 min-w-0">
         <div className="row g-0">
           <div className="col-12 min-w-0">
+            {actionError && (
+              <div
+                className="alert alert-danger alert-dismissible fade show mb-3"
+                role="alert"
+              >
+                {actionError}
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Close"
+                  onClick={() => setActionError('')}
+                ></button>
+              </div>
+            )}
             <DataTableCard
               title={'Boms'}
               columns={bomColumns(

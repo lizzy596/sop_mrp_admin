@@ -43,6 +43,26 @@ export function deleteBom(id) {
   return authHttp.delete(`/api/boms/${id}`);
 }
 
+export function getBomRevisions(bomId) {
+  return authHttp.get(`/api/boms/${bomId}/revisions`);
+}
+
+export function getBomRevisionWithItems(revisionId) {
+  return authHttp.get(`/api/boms/revisions/${revisionId}`);
+}
+
+export function createBomRevision(bomId, params = {}) {
+  return authHttp.post(`/api/boms/${bomId}/revisions`, params);
+}
+
+export function activateBomRevision(revisionId) {
+  return authHttp.post(`/api/boms/revisions/${revisionId}/activate`);
+}
+
+export function deleteBomRevision(revisionId) {
+  return authHttp.delete(`/api/boms/revisions/${revisionId}`);
+}
+
 export function getTimeSeries(params) {
   const query = queryString.stringify(params);
   return authHttp.get(`/api/boms/timeSeries?${query}`);
@@ -59,6 +79,11 @@ const bomService = {
   updateBomItem,
   deleteBom,
   deleteBomItem,
+  getBomRevisions,
+  getBomRevisionWithItems,
+  createBomRevision,
+  activateBomRevision,
+  deleteBomRevision,
   getTimeSeries,
 };
 

@@ -3,6 +3,8 @@ import { useQuery } from "react-query";
 import useDebounce from "../shared/hooks/useDebounce";
 import itemService from "../Item/item.service";
 
+const DISALLOWED_CHILD_ITEM_TYPES = new Set(["TOOL", "PACKAGING", "MRO"]);
+
 const extractItemsList = (response) => {
   const payload = response?.data ?? response;
   if (Array.isArray(payload)) return payload;
@@ -15,22 +17,22 @@ const extractItemsList = (response) => {
 
 const getItemUom = (item) =>
   item?.unitOfMeasure ?? item?.unit_of_measure ?? item?.uom ?? "";
+const getItemType = (item) =>
+  String(item?.itemType ?? item?.item_type ?? "").toUpperCase();
+const getConsumptionMode = (item) =>
+  String(item?.consumptionMode ?? item?.consumption_mode ?? "").toUpperCase();
 const getTrackedBy = (item) =>
   String(item?.trackedBy ?? item?.tracked_by ?? "UNTRACKED").toUpperCase();
 
-const BomItem = ({ data, isEditable, onChange, onRemove }) => {
+const BomItem = ({ data, isEditable, onChange, onRemove, parentItemId }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState(data?.childItemNumber ?? "");
   const [debouncedSearch, setDebouncedSearch] = useDebounce(300, "");
   const blurTimeoutRef = useRef(null);
 
   const isDisabled = !isEditable || Boolean(data?.isExisting);
+  const searchTerm = data?.childItemNumber ?? "";
   const uom = getItemUom(data);
   const trackedBy = getTrackedBy(data);
-
-  useEffect(() => {
-    setSearchTerm(data?.childItemNumber ?? "");
-  }, [data?.childItemNumber]);
 
   useEffect(() => {
     setDebouncedSearch(searchTerm.trim());
@@ -49,9 +51,9 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
     () =>
       itemService.getAllItems({
         page: 1,
-        limit: 10,
+        limit: 15,
         search: debouncedSearch.toLowerCase(),
-        sortBy: "itemNumber",
+        sortBy: "item_number",
         sortDir: "asc",
       }),
     {
@@ -62,16 +64,24 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
   );
 
   const suggestions = debouncedSearch
-    ? extractItemsList(queryResponse).filter((item) =>
-        String(item?.itemNumber ?? "")
+    ? extractItemsList(queryResponse).filter((item) => {
+        if (parentItemId && String(item?.id) === String(parentItemId)) {
+          return false;
+        }
+        if (DISALLOWED_CHILD_ITEM_TYPES.has(getItemType(item))) {
+          return false;
+        }
+        if (getConsumptionMode(item) === "REUSABLE") {
+          return false;
+        }
+        return String(item?.itemNumber ?? "")
           .toLowerCase()
-          .includes(debouncedSearch.toLowerCase())
-      )
+          .includes(debouncedSearch.toLowerCase());
+      })
     : [];
 
   const handleInputChange = (e) => {
     const nextValue = e.target.value;
-    setSearchTerm(nextValue);
     setIsOpen(true);
 
     if (typeof onChange === "function") {
@@ -91,7 +101,6 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
     }
     const selectedNumber = item.itemNumber ?? "";
     const selectedUom = getItemUom(item);
-    setSearchTerm(selectedNumber);
     setIsOpen(false);
 
     if (typeof onChange === "function") {
@@ -113,8 +122,25 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
 
   return (
     <div className="card card-body mb-2 bg-light">
-      <div className="row g-3 align-items-center">
-        <div className="col-md-5 position-relative">
+      <div className="row g-3 align-items-end">
+        <div className="col-md-2">
+          <label className="form-label">Line #</label>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            className="form-control"
+            value={data?.lineNumber ?? ""}
+            onChange={(e) => {
+              if (!isEditable || typeof onChange !== "function") return;
+              onChange(data.id, { lineNumber: e.target.value });
+            }}
+            placeholder="Auto"
+            disabled={!isEditable}
+          />
+        </div>
+
+        <div className={isEditable ? "col-md-4 position-relative" : "col-md-5 position-relative"}>
           <label className="form-label">Child Item Number</label>
           <input
             type="text"
@@ -163,14 +189,14 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
                 })
               ) : (
                 <li className="list-group-item text-muted py-2">
-                  No matching items
+                  No eligible matching items
                 </li>
               )}
             </ul>
           )}
         </div>
 
-        <div className="col-md-5">
+        <div className={isEditable ? "col-md-4" : "col-md-5"}>
           <label className="form-label">Quantity</label>
           <div className="input-group">
             <input
@@ -188,6 +214,39 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
             />
             <span className="input-group-text">{uom || "UOM"}</span>
           </div>
+        </div>
+
+        {isEditable && (
+          <div className="col-md-2 d-flex align-items-end">
+            <button
+              type="button"
+              className="btn btn-outline-danger w-100"
+              title="Remove component"
+              onClick={() => {
+                if (typeof onRemove === "function") {
+                  onRemove(data.id);
+                }
+              }}
+            >
+              <i className="bi bi-trash"></i>
+            </button>
+          </div>
+        )}
+
+        <div className="col-12">
+          <label className="form-label">Notes</label>
+          <input
+            type="text"
+            maxLength={2000}
+            className="form-control"
+            value={data?.notes ?? ""}
+            onChange={(e) => {
+              if (!isEditable || typeof onChange !== "function") return;
+              onChange(data.id, { notes: e.target.value });
+            }}
+            placeholder={isEditable ? "Optional component notes" : "No notes"}
+            disabled={!isEditable}
+          />
         </div>
 
         {(trackedBy === "LOT" || trackedBy === "SERIAL") && (
@@ -213,22 +272,6 @@ const BomItem = ({ data, isEditable, onChange, onRemove }) => {
                 when starting a work order
               </label>
             </div>
-          </div>
-        )}
-
-        {isEditable && (
-          <div className="col-md-2 d-flex align-items-end mt-4">
-            <button
-              type="button"
-              className="btn btn-outline-danger w-100"
-              onClick={() => {
-                if (typeof onRemove === "function") {
-                  onRemove(data.id);
-                }
-              }}
-            >
-              <i className="bi bi-trash"></i>
-            </button>
           </div>
         )}
       </div>

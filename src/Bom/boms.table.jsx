@@ -1,5 +1,13 @@
 import authService from "../Auth/auth.service";
 
+const formatDate = (value) => {
+  if (!value) {
+    return "-";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+};
+
 const bomColumns = (
   getBomDetails,
   deleteById,
@@ -11,8 +19,8 @@ const bomColumns = (
   return [
     {
       name: "Item Number",
-      field: "itemNumber",
-      maxWidth: "150px",
+      field: "item_id",
+      maxWidth: "180px",
       selector: (row) => (
         <span className="name-text">
           {row?.itemNumber || row?.productNumber || ""}
@@ -21,13 +29,22 @@ const bomColumns = (
       sortable: true,
     },
     {
-      name: "Item Description",
-      field: "itemDescription",
-      maxWidth: "250px",
+      name: "Assembly Notes",
+      field: "assembly_notes",
+      maxWidth: "320px",
       selector: (row) => (
         <span className="name-text">
-          {row?.itemDescription || row?.productDescription || ""}
+          {row?.assemblyNotes || "-"}
         </span>
+      ),
+      sortable: true,
+    },
+    {
+      name: "Updated",
+      field: "updated_at",
+      width: "130px",
+      selector: (row) => (
+        <span className="name-text">{formatDate(row?.updatedAt || row?.createdAt)}</span>
       ),
       sortable: true,
     },
@@ -45,6 +62,7 @@ const bomColumns = (
           <button
             type="button"
             className="btn btn-outline-primary"
+            title="View BOM & Revisions"
             onClick={() => getBomDetails(row.id)}
           >
             <i className="bi bi-eye"></i>
@@ -54,6 +72,7 @@ const bomColumns = (
             <button
               type="button"
               className="btn btn-outline-danger"
+              title="Delete BOM"
               onClick={() => deleteById(row.id)}
             >
               <i className="bi bi-trash"></i>
@@ -66,19 +85,10 @@ const bomColumns = (
             <button
               type="button"
               className="btn btn-outline-warning"
+              title="Edit BOM & Revisions"
               onClick={() => editBomDetails(row.id)}
             >
               <i className="bi bi-pencil-square"></i>
-            </button>
-          )}
-
-          {(row?.bomType === "COMPONENT" || row?.bomType === "FINAL") && (
-            <button
-              type="button"
-              className="btn btn-outline-success"
-              onClick={() => editBomDetails(row.id)}
-            >
-              <i className="bi bi-plus-square"></i>
             </button>
           )}
         </div>
