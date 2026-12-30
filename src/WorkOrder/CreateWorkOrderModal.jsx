@@ -157,7 +157,6 @@ const CreateWorkOrderModal = ({
       priority: form.priority || "NORMAL",
       quantity,
       assignedTo,
-      status: "RELEASED",
       dueBy: toIsoDateString(form.dueBy),
       notes: trimmedNotes.length > 0 ? trimmedNotes : null,
     };
@@ -250,6 +249,13 @@ const CreateWorkOrderModal = ({
                       </option>
                     ))}
                   </select>
+                  {(form.workOrderType === "BUILD" ||
+                    form.workOrderType === "KITTING") && (
+                    <div className="form-text">
+                      Requires an active BOM revision for the selected target
+                      item.
+                    </div>
+                  )}
                 </div>
 
                 <div className="col-md-6">

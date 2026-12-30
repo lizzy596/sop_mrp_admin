@@ -1,39 +1,22 @@
-import React, { useCallback, useEffect, useState } from "react";
-import useEditModal from "../shared/hooks/useEditModal";
-import useCreateModal from "../shared/hooks/useCreateModal";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataTableCard } from "../shared/components";
 import WorkOrderReservationModal from "./WorkOrderReservationModal";
 import useDataModal from "../shared/hooks/useDataModal";
 import useTableData from "../shared/hooks/useTableData";
 import workOrderReservationColumns from "./WorkOrderReservations.table";
 import { SearchDataProvider } from "../shared/context/search-context";
-import authService from "../Auth/auth.service";
 import workOrderReservationService from "./workOrderReservation.service";
 import workOrderService from "../WorkOrder/workOrder.service";
 import itemService from "../Item/item.service";
 
-
-const ALLOWED_ITEM_TYPES = new Set(["FINAL", "COMPONENT"]);
+const RESERVATION_STATUSES = ["ACTIVE", "ISSUED", "RELEASED", "CONSUMED"];
 
 const WorkOrderReservations = () => {
-  const role = authService.userValue?.role;
-
   const [workOrderFilter, setWorkOrderFilter] = useState("");
   const [itemFilter, setItemFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [reservedSum, setReservedSum] = useState(null);
   const [isSumLoading, setIsSumLoading] = useState(false);
-
-  const fetchReservations = useCallback(
-    (params) =>
-      workOrderReservationService.getWorkOrderReservations({
-        ...params,
-        workOrderId: workOrderFilter || undefined,
-        itemId: itemFilter || undefined,
-        status: statusFilter || undefined,
-      }),
-    [workOrderFilter, itemFilter, statusFilter]
-  );
 
   const {
     data,
@@ -46,16 +29,24 @@ const WorkOrderReservations = () => {
     sortBy,
     search,
     setSearch,
-    refetch,
-  } = useTableData("workOrderReservations", fetchReservations);
+    setFilter,
+  } = useTableData(
+    "workOrderReservations",
+    workOrderReservationService.getWorkOrderReservations
+  );
 
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
-  const { selectedEditItem, setSelectedEditItem, isEditOpen, setIsEditOpen } =
-    useEditModal();
-  const { isCreateOpen, setIsCreateOpen } = useCreateModal();
 
   const [dropdownItems, setDropdownItems] = useState([]);
   const [dropdownWorkOrders, setDropdownWorkOrders] = useState([]);
+
+  useEffect(() => {
+    setFilter({
+      workOrderId: workOrderFilter || undefined,
+      itemId: itemFilter || undefined,
+      status: statusFilter || undefined,
+    });
+  }, [workOrderFilter, itemFilter, statusFilter, setFilter]);
 
   const refreshReservedSum = useCallback(async () => {
     if (!itemFilter) {
@@ -69,6 +60,10 @@ const WorkOrderReservations = () => {
         itemId: itemFilter,
         status: statusFilter || undefined,
       });
+      if (res?.isError) {
+        setReservedSum(null);
+        return;
+      }
       setReservedSum(res?.data?.totalReservedQty ?? res?.data ?? 0);
     } catch (err) {
       console.error("Failed to load reserved quantity sum:", err);
@@ -91,17 +86,13 @@ const WorkOrderReservations = () => {
         if (!isMounted) return;
 
         const rawItems = itemsRes?.data?.results ?? itemsRes?.data ?? [];
-        const filteredItems = Array.isArray(rawItems)
+        const mappedItems = Array.isArray(rawItems)
           ? rawItems
-              .filter((item) =>
-                ALLOWED_ITEM_TYPES.has(
-                  String(item?.type ?? item?.itemType ?? "").toUpperCase()
-                )
-              )
+              .filter((item) => item?.id != null)
               .map((item) => ({
                 id: item.id,
-                itemNumber: item.itemNumber,
-                type: item.type ?? item.itemType,
+                itemNumber: item.itemNumber ?? `Item #${item.id}`,
+                type: item.type ?? item.itemType ?? "",
               }))
           : [];
 
@@ -116,7 +107,7 @@ const WorkOrderReservations = () => {
               }))
           : [];
 
-        setDropdownItems(filteredItems);
+        setDropdownItems(mappedItems);
         setDropdownWorkOrders(mappedWorkOrders);
       } catch (err) {
         console.error(
@@ -137,38 +128,29 @@ const WorkOrderReservations = () => {
     refreshReservedSum();
   }, [refreshReservedSum]);
 
+  const workOrderLookup = useMemo(
+    () =>
+      Object.fromEntries(
+        dropdownWorkOrders.map((wo) => [wo.id, wo.workOrderNumber])
+      ),
+    [dropdownWorkOrders]
+  );
+
+  const itemLookup = useMemo(
+    () =>
+      Object.fromEntries(
+        dropdownItems.map((item) => [item.id, item.itemNumber])
+      ),
+    [dropdownItems]
+  );
+
   const getReservationDetails = useCallback(
-    async (id) => {
-      try {
-        const res = await workOrderReservationService.getReservationDetails(id);
-        setSelectedItem(res.data);
-        setIsOpen(true);
-      } catch {
-        return;
-      }
+    (reservation) => {
+      setSelectedItem(reservation);
+      setIsOpen(true);
     },
     [setIsOpen, setSelectedItem]
   );
-
-
-
-
-
-  const releaseById = useCallback(
-    async (id) => {
-      await workOrderReservationService.releaseReservation(id);
-      await refetch();
-      await refreshReservedSum();
-    },
-    [refetch, refreshReservedSum]
-  );
-
-
-
-
-
-  const canManage =
-    role === "admin" || role === "systemAdmin" || role === "support";
 
   return (
     <SearchDataProvider
@@ -235,7 +217,8 @@ const WorkOrderReservations = () => {
                   <option value="">All Items</option>
                   {dropdownItems.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.itemNumber} ({item.type})
+                      {item.itemNumber}
+                      {item.type ? ` (${item.type})` : ""}
                     </option>
                   ))}
                 </select>
@@ -252,9 +235,11 @@ const WorkOrderReservations = () => {
                   }}
                 >
                   <option value="">All</option>
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="RELEASED">RELEASED</option>
-                  <option value="CONSUMED">CONSUMED</option>
+                  {RESERVATION_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -276,8 +261,8 @@ const WorkOrderReservations = () => {
 
             {itemFilter && (
               <div className="alert alert-info py-2 mb-3">
-                Total reserved qty for selected item
-                {statusFilter ? ` (${statusFilter})` : ""}:{" "}
+                Total reserved qty for selected item (
+                {statusFilter || "ACTIVE"}):{" "}
                 <strong>{isSumLoading ? "Loading..." : reservedSum}</strong>
               </div>
             )}
@@ -285,28 +270,9 @@ const WorkOrderReservations = () => {
             <div className="reservations-scroll">
               <DataTableCard
                 title={"Work Order Reservations"}
-                columns={workOrderReservationColumns(
-                  getReservationDetails,
-                
-                )}
+                columns={workOrderReservationColumns(getReservationDetails)}
               />
             </div>
-
-            {canManage && (
-              <div className="row mt-4">
-                <div className="col">
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setSelectedItem(null);
-                      setIsCreateOpen(true);
-                    }}
-                  >
-                    Add Reservation
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -315,8 +281,9 @@ const WorkOrderReservations = () => {
           toggle={() => setIsOpen((prev) => !prev)}
           data={selectedItem}
           title={"Work Order Reservation"}
+          workOrderLookup={workOrderLookup}
+          itemLookup={itemLookup}
         />
-
       </div>
     </SearchDataProvider>
   );

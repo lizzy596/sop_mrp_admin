@@ -1,7 +1,6 @@
 import authService from "../Auth/auth.service";
 
 const STATUS_BADGE_CLASS = {
-  PLANNED: "bg-secondary",
   RELEASED: "bg-info text-light",
   IN_PROGRESS: "bg-primary",
   ON_HOLD: "bg-warning text-dark",
@@ -15,6 +14,8 @@ const PRIORITY_BADGE_CLASS = {
   HIGH: "bg-warning text-dark",
   URGENT: "bg-danger",
 };
+
+const TERMINAL_STATUSES = new Set(["COMPLETED", "CANCELLED"]);
 
 const pad2 = (num) => String(num).padStart(2, "0");
 
@@ -40,9 +41,8 @@ const formatDueDate = (value) => {
 const workOrderColumns = (
   getWorkOrderDetails,
   deleteById,
-  updateWorkOrderById,
   editWorkOrderDetails,
-  setIsEditOpen
+  isDeleting = false
 ) => {
   const { role } = authService.userValue || {};
 
@@ -61,7 +61,7 @@ const workOrderColumns = (
     {
       name: "Type",
       field: "workOrderType",
-      maxWidth: "115px",
+      maxWidth: "110px",
       selector: (row) => (
         <span className="badge bg-light text-dark border">
           {row?.workOrderType ?? "BUILD"}
@@ -71,7 +71,7 @@ const workOrderColumns = (
     },
     {
       name: "Target Item",
-      field: "targetItemNumber",
+      field: "targetItemId",
       maxWidth: "175px",
       selector: (row) => (
         <span className="name-text">
@@ -86,7 +86,7 @@ const workOrderColumns = (
       field: "status",
       maxWidth: "135px",
       selector: (row) => {
-        const status = row?.status ?? "PLANNED";
+        const status = row?.status ?? "RELEASED";
         const badgeClass = STATUS_BADGE_CLASS[status] || "bg-secondary";
         return <span className={`badge ${badgeClass}`}>{status}</span>;
       },
@@ -95,7 +95,7 @@ const workOrderColumns = (
     {
       name: "Priority",
       field: "priority",
-      maxWidth: "110px",
+      maxWidth: "105px",
       selector: (row) => {
         const priority = row?.priority ?? "NORMAL";
         const badgeClass = PRIORITY_BADGE_CLASS[priority] || "bg-secondary";
@@ -106,14 +106,41 @@ const workOrderColumns = (
     {
       name: "QTY",
       field: "quantity",
-      maxWidth: "85px",
+      maxWidth: "130px",
       selector: (row) => {
         const done = row?.completedQuantity ?? 0;
+        const scrapped = row?.scrappedQuantity ?? 0;
         const total = row?.quantity ?? 0;
         return (
-          <span className="name-text">
-            {done > 0 ? `${done}/${total}` : total}
+          <div className="d-flex align-items-center gap-1 flex-wrap">
+            <span className="name-text">
+              {done > 0 || scrapped > 0 ? `${done}/${total}` : total}
+            </span>
+            {scrapped > 0 && (
+              <span
+                className="badge bg-danger-subtle text-danger border border-danger-subtle"
+                title={`Scrapped: ${scrapped}`}
+              >
+                -{scrapped}
+              </span>
+            )}
+          </div>
+        );
+      },
+      sortable: true,
+    },
+    {
+      name: "Issues",
+      field: "issues",
+      maxWidth: "85px",
+      selector: (row) => {
+        const count = Number(row?.issues ?? 0);
+        return count > 0 ? (
+          <span className="badge bg-danger" title={`${count} open fulfillment issue(s)`}>
+            {count}
           </span>
+        ) : (
+          <span className="text-muted">0</span>
         );
       },
       sortable: true,
@@ -134,7 +161,7 @@ const workOrderColumns = (
     {
       name: "Due By",
       field: "dueBy",
-      maxWidth: "120px",
+      maxWidth: "110px",
       selector: (row) => (
         <span className="name-text">{formatDueDate(row?.dueBy)}</span>
       ),
@@ -143,10 +170,15 @@ const workOrderColumns = (
     {
       name: "Actions",
       field: "id",
+      minWidth: "135px",
       selector: (row) => {
-        const canDelete = role === "systemAdmin" || row?.role !== "admin";
+        const status = String(row?.status ?? "").toUpperCase();
+        const isTerminal = TERMINAL_STATUSES.has(status);
+        const canDeleteRole = role === "systemAdmin" || role === "admin" || role === "support";
+        const canDelete = canDeleteRole && status === "RELEASED";
         const canEdit =
-          role === "systemAdmin" || role === "admin" || role === "support";
+          (role === "systemAdmin" || role === "admin" || role === "support") &&
+          !isTerminal;
 
         return (
           <div className="btn-group" role="group" aria-label="Work order actions">
@@ -159,49 +191,37 @@ const workOrderColumns = (
               <i className="bi bi-eye"></i>
             </button>
 
-            {canDelete && (
-              <button
-                type="button"
-                className="btn btn-outline-danger btn-sm"
-                title="Delete work order"
-                onClick={() => deleteById(row.id)}
-              >
-                <i className="bi bi-trash"></i>
-              </button>
-            )}
-
-            {canEdit && (
+            {(role === "systemAdmin" || role === "admin" || role === "support") && (
               <button
                 type="button"
                 className="btn btn-outline-warning btn-sm"
-                title="Edit work order"
-                onClick={() => {
-                  editWorkOrderDetails(row.id);
-                  setIsEditOpen(true);
-                }}
+                title={
+                  isTerminal
+                    ? `${status} work orders cannot be edited`
+                    : "Edit work order"
+                }
+                disabled={!canEdit}
+                onClick={() => editWorkOrderDetails(row.id)}
               >
                 <i className="bi bi-pencil-square"></i>
               </button>
             )}
 
-            {canEdit &&
-              (row?.bomType === "COMPONENT" || row?.bomType === "FINAL") && (
-                <button
-                  type="button"
-                  className="btn btn-outline-success btn-sm"
-                  title="Link rework / sub-order"
-                  onClick={() => {
-                    if (updateWorkOrderById) {
-                      updateWorkOrderById(row.id, {
-                        workOrderType: "REWORK",
-                        parentWorkOrderId: row.id,
-                      });
-                    }
-                  }}
-                >
-                  <i className="bi bi-plus-square"></i>
-                </button>
-              )}
+            {canDeleteRole && (
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm"
+                title={
+                  status === "RELEASED"
+                    ? "Delete work order"
+                    : "Only RELEASED work orders can be deleted"
+                }
+                disabled={!canDelete || isDeleting}
+                onClick={() => deleteById(row)}
+              >
+                <i className="bi bi-trash"></i>
+              </button>
+            )}
           </div>
         );
       },

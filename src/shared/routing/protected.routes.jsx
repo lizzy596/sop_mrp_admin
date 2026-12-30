@@ -11,6 +11,8 @@ import ServerLogs from '../../Server/ServerLogs.view';
 import Items from '../../Item/Items.view';
 import ItemIntake from '../../ItemIntake/itemIntake.view';
 import ItemUnitConversions from '../../ItemUnitConversion/ItemUnitConversions.view';
+import Uom from '../../UOM/Uom.view';
+import Codes from '../../Codes/Codes.view';
 import Allocations from '../../Allocations/Allocations.view';
 import Boms from '../../Bom/Boms.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
@@ -54,6 +56,20 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: ItemUnitConversions,
+  },
+  {
+    path: '/system/uom',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: Uom,
+  },
+  {
+    path: '/system/codes',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: Codes,
   },
       {
     path: '/inventory/allocations',

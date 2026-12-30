@@ -17,6 +17,7 @@ import {
   faRectangleList,
   faGears,
   faChartPie,
+  faTags,
 } from '@fortawesome/free-solid-svg-icons';
 
 const sidebarMenuList = [
@@ -93,14 +94,24 @@ const sidebarMenuList = [
     icon: faGears,
     roles: ["systemAdmin", "admin"],
     subItems: [
-           {
+      {
         label: "Conversions",
         path: "/system/unit-conversions",
         icon: faRuler,
         roles: ["systemAdmin", "admin"],
-      }
-
-
+      },
+      {
+        label: "UOM",
+        path: "/system/uom",
+        icon: faRulerCombined,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Codes",
+        path: "/system/codes",
+        icon: faTags,
+        roles: ["systemAdmin", "admin"],
+      },
     ],
   },
 

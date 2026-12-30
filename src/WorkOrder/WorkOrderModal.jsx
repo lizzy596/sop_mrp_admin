@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 
 const pad2 = (num) => String(num).padStart(2, "0");
 
@@ -45,7 +45,11 @@ const getTrackingNumbersForReconciliation = (rec) => {
         .map((v) => String(v ?? "").trim())
         .filter((v) => v.length > 0);
     }
-    if (fallback !== null && fallback !== undefined && String(fallback).trim() !== "") {
+    if (
+      fallback !== null &&
+      fallback !== undefined &&
+      String(fallback).trim() !== ""
+    ) {
       return String(fallback)
         .split(",")
         .map((v) => v.trim())
@@ -65,13 +69,7 @@ const WorkOrderModal = ({
   data,
   title = "Work Order Details",
 }) => {
-  const [showMaterials, setShowMaterials] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen) {
-      setShowMaterials(false);
-    }
-  }, [isOpen, data]);
+  const [showMaterials, setShowMaterials] = useState(true);
 
   const workOrder = data?.workOrder ?? data ?? {};
   const reconciliations = Array.isArray(data?.reconciliations)
@@ -90,12 +88,14 @@ const WorkOrderModal = ({
       aria-hidden={!isOpen}
       style={{ display: isOpen ? "block" : "none" }}
     >
-      <div className="modal-dialog modal-lg modal-dialog-scrollable">
+      <div className="modal-dialog modal-xl modal-dialog-scrollable">
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">
               {title}
-              {workOrder?.workOrderNumber ? `: ${workOrder.workOrderNumber}` : ""}
+              {workOrder?.workOrderNumber
+                ? `: ${workOrder.workOrderNumber}`
+                : ""}
             </h5>
             <button
               type="button"
@@ -141,7 +141,7 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-4">
+              <div className="col-md-3">
                 <label className="form-label fw-semibold">Priority</label>
                 <input
                   type="text"
@@ -152,7 +152,7 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-4">
+              <div className="col-md-3">
                 <label className="form-label fw-semibold">Target Item</label>
                 <input
                   type="text"
@@ -168,9 +168,36 @@ const WorkOrderModal = ({
                 />
               </div>
 
+              <div className="col-md-3">
+                <label className="form-label fw-semibold">BOM Revision</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={
+                    workOrder?.bomRevisionId != null
+                      ? `#${workOrder.bomRevisionId}`
+                      : "—"
+                  }
+                  disabled
+                  readOnly
+                />
+              </div>
 
-              <div className="col-md-6">
-                <label className="form-label fw-semibold">Target Quantity</label>
+              <div className="col-md-3">
+                <label className="form-label fw-semibold">Open Issues</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={workOrder?.issues ?? 0}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">
+                  Target Quantity
+                </label>
                 <input
                   type="text"
                   className="form-control"
@@ -180,7 +207,7 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label className="form-label fw-semibold">Completed Qty</label>
                 <input
                   type="text"
@@ -191,7 +218,33 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-6">
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Scrapped Qty</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={formatQuantity(workOrder?.scrappedQuantity ?? 0)}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              {workOrder?.scrappedNotes?.trim()?.length > 0 && (
+                <div className="col-12">
+                  <label className="form-label fw-semibold">
+                    Scrapped Notes
+                  </label>
+                  <textarea
+                    className="form-control"
+                    rows="2"
+                    value={workOrder.scrappedNotes}
+                    disabled
+                    readOnly
+                  />
+                </div>
+              )}
+
+              <div className="col-md-4">
                 <label className="form-label fw-semibold">Assigned To</label>
                 <input
                   type="text"
@@ -202,7 +255,23 @@ const WorkOrderModal = ({
                 />
               </div>
 
-              <div className="col-md-6">
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Created By</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={
+                    workOrder?.createdByEmail ??
+                    (workOrder?.createdBy != null
+                      ? `User #${workOrder.createdBy}`
+                      : "—")
+                  }
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-4">
                 <label className="form-label fw-semibold">Due By</label>
                 <input
                   type="text"
@@ -315,7 +384,11 @@ const WorkOrderModal = ({
                           <th>UOM</th>
                           <th>Qty Needed</th>
                           <th>Qty Used</th>
+                          <th>Scrapped</th>
+                          <th>Variance Reason</th>
+                          <th>Source Allocation</th>
                           <th>Lot / Serial Numbers</th>
+                          <th>Notes</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -324,6 +397,7 @@ const WorkOrderModal = ({
                             getTrackingNumbersForReconciliation(rec);
                           const hasTracking =
                             serials.length > 0 || lots.length > 0;
+                          const scrappedQty = Number(rec?.scrappedQuantity ?? 0);
 
                           return (
                             <tr
@@ -333,10 +407,19 @@ const WorkOrderModal = ({
                               }
                             >
                               <td>
-                                {rec?.componentItemNumber ??
-                                  (rec?.componentItemId != null
-                                    ? `Item #${rec.componentItemId}`
-                                    : "—")}
+                                <div className="d-flex align-items-center gap-1 flex-wrap">
+                                  <span>
+                                    {rec?.componentItemNumber ??
+                                      (rec?.componentItemId != null
+                                        ? `Item #${rec.componentItemId}`
+                                        : "—")}
+                                  </span>
+                                  {rec?.isAllocated && (
+                                    <span className="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                      Allocated
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td>{rec?.componentUom ?? "EA"}</td>
                               <td>{formatQuantity(rec?.expectedQuantity)}</td>
@@ -346,6 +429,36 @@ const WorkOrderModal = ({
                                 rec?.actualQuantityUsed !== ""
                                   ? rec.actualQuantityUsed
                                   : "Not entered"}
+                              </td>
+                              <td>
+                                {scrappedQty > 0 ? (
+                                  <div>
+                                    <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                      {rec.scrappedQuantity}
+                                    </span>
+                                    {rec?.scrappedNotes && (
+                                      <small className="text-muted d-block mt-1">
+                                        {rec.scrappedNotes}
+                                      </small>
+                                    )}
+                                  </div>
+                                ) : (
+                                  "0"
+                                )}
+                              </td>
+                              <td>
+                                {rec?.varianceReasonCode ? (
+                                  <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                    {rec.varianceReasonCode}
+                                  </span>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                              <td>
+                                {rec?.sourceAllocationId != null
+                                  ? `#${rec.sourceAllocationId}`
+                                  : "—"}
                               </td>
                               <td>
                                 {hasTracking ? (
@@ -371,6 +484,7 @@ const WorkOrderModal = ({
                                   "—"
                                 )}
                               </td>
+                              <td>{rec?.notes || "—"}</td>
                             </tr>
                           );
                         })}

@@ -1,7 +1,8 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 
 const STATUS_BADGE_CLASSES = {
   ACTIVE: "bg-success",
+  ISSUED: "bg-primary",
   RELEASED: "bg-secondary",
   CONSUMED: "bg-info text-dark",
 };
