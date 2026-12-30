@@ -5,16 +5,19 @@ export const ITEM_TYPES = [
   { value: "FINAL", label: "Final" },
   { value: "PACKAGING", label: "Packaging" },
   { value: "MRO", label: "MRO" },
+  { value: "TOOL", label: "Tool" },
 ];
 
 export const DEFAULT_ITEM_TYPE = "BASE";
 
 export const CONSUMPTION_MODE_OPTIONS = [
-  { value: "WORK_ORDER_DEDUCTED", label: "Work Order Deducted" },
-  { value: "ALLOCATION_ONLY", label: "Allocation Only" },
+  { value: "CONSUMABLE", label: "Consumable" },
+  { value: "REUSABLE", label: "Reusable" },
 ];
 
-export const DEFAULT_CONSUMPTION_MODE = "WORK_ORDER_DEDUCTED";
+export const DEFAULT_CONSUMPTION_MODE = "CONSUMABLE";
+
+export const DEFAULT_IS_ALLOCATED = false;
 
 export const TRACKED_BY_OPTIONS = [
   { value: "UNTRACKED", label: "Untracked" },
@@ -47,11 +50,11 @@ export const UNIT_OF_MEASURE_OPTIONS = [
 
 export const DEFAULT_UNIT_OF_MEASURE = "EA";
 
-export const DEFAULT_UNIT_OF_ACCOUNTING = "EA";
+export const DEFAULT_UNIT_OF_ALLOCATION = "EA";
 
 export const DEFAULT_HAS_EXPIRY = false;
 
-export const DEFAULT_SAFETY_STOCK = 1;
+export const DEFAULT_SAFETY_STOCK = 0;
 
 export const INTAKE_STATUS_OPTIONS = [
   { value: "AVAILABLE", label: "Available" },

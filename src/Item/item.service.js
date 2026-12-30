@@ -28,9 +28,9 @@ export function getTimeSeries(params) {
   return authHttp.get(`/api/items/timeSeries?${query}`);
 }
 
-
-
-
+export function getUnitsOfMeasure() {
+  return authHttp.get("/api/units-of-measure");
+}
 
 const itemService = {
   createItem,
@@ -39,6 +39,7 @@ const itemService = {
   updateItem,
   deleteItem,
   getTimeSeries,
+  getUnitsOfMeasure,
 }
 
 export default itemService;

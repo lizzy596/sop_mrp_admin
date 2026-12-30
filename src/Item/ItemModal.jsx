@@ -81,14 +81,14 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="inputAccountingQuantity" className="form-label">
-                  Accounting Quantity
+                <label htmlFor="inputAllocationQuantity" className="form-label">
+                  Allocation Quantity
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputAccountingQuantity"
-                  value={data?.accountingQuantity ?? "-"}
+                  id="inputAllocationQuantity"
+                  value={data?.allocationQuantity ?? "-"}
                   readOnly
                   disabled
                 />
@@ -102,6 +102,25 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                   className="form-control"
                   id="inputConsumptionMode"
                   value={getConsumptionModeLabel(data?.consumptionMode)}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="inputIsAllocated" className="form-label">
+                  Allocated
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputIsAllocated"
+                  value={
+                    data?.isAllocated === undefined || data?.isAllocated === null
+                      ? ""
+                      : data.isAllocated
+                        ? "Yes"
+                        : "No"
+                  }
                   readOnly
                   disabled
                 />
@@ -133,14 +152,14 @@ const ItemModal = ({ isOpen, toggle, data, title }) => {
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="inputUnitOfAccounting" className="form-label">
-                  Unit of Accounting
+                <label htmlFor="inputUnitOfAllocation" className="form-label">
+                  Unit of Allocation
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputUnitOfAccounting"
-                  value={data?.unitOfAccounting ?? ""}
+                  id="inputUnitOfAllocation"
+                  value={data?.unitOfAllocation ?? ""}
                   readOnly
                   disabled
                 />

@@ -19,14 +19,14 @@ const itemColumns = (
   return [
     {
       name: 'Item Number',
-      field: 'itemNumber',
+      field: 'item_number',
       width: '160px',
       selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
       sortable: true,
     },
     {
       name: 'Type',
-      field: 'itemType',
+      field: 'item_type',
       width: '125px',
       selector: (row) => <span className="name-text">{row?.itemType}</span>,
       sortable: true,
@@ -58,15 +58,15 @@ const itemColumns = (
           </span>
         );
       },
-      sortable: true,
+      sortable: false,
     },
     {
-      name: 'Acc Qty / UOA',
-      field: 'accountingQuantity',
+      name: 'Alloc Qty / UOA',
+      field: 'unit_of_allocation',
       width: '145px',
       selector: (row) => (
         <span className="name-text">
-          {row?.accountingQuantity ?? '-'}/{row?.unitOfAccounting ?? '-'}
+          {row?.allocationQuantity ?? '-'}/{row?.unitOfAllocation ?? '-'}
         </span>
       ),
       sortable: true,
@@ -74,28 +74,37 @@ const itemColumns = (
 
     {
       name: 'Tracked By',
-      field: 'trackedBy',
+      field: 'tracked_by',
       width: '125px',
       selector: (row) => <span className="name-text">{row?.trackedBy ?? 'UNTRACKED'}</span>,
       sortable: true,
     },
     {
       name: 'Expiry',
-      field: 'hasExpiry',
+      field: 'has_expiry',
       width: '95px',
       selector: (row) => (
         <span className="name-text">{row?.hasExpiry ? 'Yes' : 'No'}</span>
       ),
       sortable: true,
     },
-        {
+    {
       name: 'Consumption Mode',
-      field: 'consumptionMode',
-      width: '190px',
+      field: 'consumption_mode',
+      width: '165px',
       selector: (row) => (
         <span className="name-text">
           {getConsumptionModeLabel(row?.consumptionMode)}
         </span>
+      ),
+      sortable: true,
+    },
+    {
+      name: 'Allocated',
+      field: 'is_allocated',
+      width: '105px',
+      selector: (row) => (
+        <span className="name-text">{row?.isAllocated ? 'Yes' : 'No'}</span>
       ),
       sortable: true,
     },
@@ -162,9 +171,9 @@ const itemColumns = (
         </div>
       ),
     },
-      {
+    {
       name: 'Item Number',
-      field: 'itemNumber',
+      field: 'item_number',
       width: '160px',
       selector: (row) => <span className="name-text">{row?.itemNumber}</span>,
       sortable: true,

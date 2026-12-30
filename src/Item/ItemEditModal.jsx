@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { TextInput } from "../shared/components/InputComponents";
 import { createItemValidate } from "./item.validation";
 import itemService from "./item.service";
@@ -7,17 +7,17 @@ import {
   DEFAULT_ITEM_TYPE,
   CONSUMPTION_MODE_OPTIONS,
   DEFAULT_CONSUMPTION_MODE,
+  DEFAULT_IS_ALLOCATED,
   TRACKED_BY_OPTIONS,
   DEFAULT_TRACKED_BY,
   UNIT_OF_MEASURE_OPTIONS,
   DEFAULT_UNIT_OF_MEASURE,
-  DEFAULT_UNIT_OF_ACCOUNTING,
   DEFAULT_HAS_EXPIRY,
   DEFAULT_SAFETY_STOCK,
 } from "./item.constants";
 
 const LOCKED_FIELDS_MESSAGE =
-  "Unit of Measure, Unit of Accounting, Tracked By, and Has Expiry Date cannot be changed once intake records exist. Consumption Mode can only be changed when there are no intake records, open work orders, or open allocations.";
+  "Unit of Measure, Unit of Allocation, Tracked By, and Has Expiry Date cannot be changed once intake records exist. Consumption Mode and Allocated can only be changed when there are no intake records, open work orders, or open allocations.";
 
 const toHasExpiryChoice = (value) => {
   if (value === true || value === "YES") {
@@ -29,19 +29,23 @@ const toHasExpiryChoice = (value) => {
   return "";
 };
 
-const resolveFallbackAccountingUom = (unitOfMeasure) =>
-  DEFAULT_UNIT_OF_ACCOUNTING ||
-  unitOfMeasure ||
-  UNIT_OF_MEASURE_OPTIONS[0]?.value ||
-  "";
+const resolveFallbackAllocationUom = (
+  unitOfMeasure,
+  options = UNIT_OF_MEASURE_OPTIONS
+) => {
+  const distinct = options.find((opt) => opt.value !== unitOfMeasure);
+  return distinct?.value || "";
+};
 
 const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
+  const [uomOptions, setUomOptions] = useState(UNIT_OF_MEASURE_OPTIONS);
   const [itemNumber, setItemNumber] = useState("");
   const [itemType, setItemType] = useState(DEFAULT_ITEM_TYPE);
   const [consumptionMode, setConsumptionMode] = useState(
     DEFAULT_CONSUMPTION_MODE
   );
+  const [isAllocated, setIsAllocated] = useState(DEFAULT_IS_ALLOCATED);
   const [trackedBy, setTrackedBy] = useState(DEFAULT_TRACKED_BY);
   const [hasExpiry, setHasExpiry] = useState(
     DEFAULT_HAS_EXPIRY === null ? null : DEFAULT_HAS_EXPIRY
@@ -49,39 +53,98 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [safetyStock, setSafetyStock] = useState(String(DEFAULT_SAFETY_STOCK));
   const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
   const [sameAsUnitOfMeasure, setSameAsUnitOfMeasure] = useState(true);
-  const [unitOfAccounting, setUnitOfAccounting] = useState(
-    resolveFallbackAccountingUom(DEFAULT_UNIT_OF_MEASURE)
+  const [unitOfAllocation, setUnitOfAllocation] = useState(
+    resolveFallbackAllocationUom(DEFAULT_UNIT_OF_MEASURE)
   );
   const [description, setDescription] = useState("");
 
   const isEditing = Boolean(data?.id);
   const isLockedByQuantity = isEditing && Number(data?.quantity) > 0;
+  const isReusable = consumptionMode === "REUSABLE";
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+
+    itemService
+      .getUnitsOfMeasure()
+      .then((res) => {
+        if (!active || res?.isError) return;
+        const list = Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res?.data?.results)
+            ? res.data.results
+            : [];
+        const mapped = list
+          .filter((uom) => uom?.code)
+          .map((uom) => {
+            const code = String(uom.code).trim().toUpperCase();
+            return {
+              value: code,
+              label: uom?.name ? `${uom.name} (${code})` : code,
+            };
+          });
+        if (mapped.length > 0) {
+          setUomOptions(mapped);
+        }
+      })
+      .catch(() => {
+        // Fall back to static UNIT_OF_MEASURE_OPTIONS
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  const effectiveUomOptions = useMemo(() => {
+    const map = new Map(uomOptions.map((opt) => [opt.value, opt]));
+    for (const candidate of [unitOfMeasure, unitOfAllocation]) {
+      const code = candidate ? String(candidate).trim().toUpperCase() : "";
+      if (code && !map.has(code)) {
+        map.set(code, { value: code, label: code });
+      }
+    }
+    return Array.from(map.values());
+  }, [uomOptions, unitOfMeasure, unitOfAllocation]);
+
+  const allocationUomOptions = useMemo(
+    () => effectiveUomOptions.filter((opt) => opt.value !== unitOfMeasure),
+    [effectiveUomOptions, unitOfMeasure]
+  );
 
   const resetForm = useCallback(() => {
     setItemNumber("");
     setItemType(DEFAULT_ITEM_TYPE);
     setConsumptionMode(DEFAULT_CONSUMPTION_MODE);
+    setIsAllocated(DEFAULT_IS_ALLOCATED);
     setTrackedBy(DEFAULT_TRACKED_BY);
     setHasExpiry(null);
     setSafetyStock(String(DEFAULT_SAFETY_STOCK));
     setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
     setSameAsUnitOfMeasure(true);
-    setUnitOfAccounting(resolveFallbackAccountingUom(DEFAULT_UNIT_OF_MEASURE));
+    setUnitOfAllocation(resolveFallbackAllocationUom(DEFAULT_UNIT_OF_MEASURE));
     setDescription("");
     setErrors({});
   }, []);
 
   useEffect(() => {
     if (data) {
-      const hasAccountingUom = Boolean(
-        data?.unitOfAccounting && String(data.unitOfAccounting).trim() !== ""
+      const hasAllocationUom = Boolean(
+        data?.unitOfAllocation && String(data.unitOfAllocation).trim() !== ""
       );
       const nextUom = data?.unitOfMeasure || DEFAULT_UNIT_OF_MEASURE;
+      const nextConsumptionMode =
+        data?.consumptionMode || DEFAULT_CONSUMPTION_MODE;
+      const nextIsAllocated =
+        nextConsumptionMode === "REUSABLE"
+          ? true
+          : Boolean(data?.isAllocated ?? DEFAULT_IS_ALLOCATED);
+
       setItemNumber(data?.itemNumber || "");
       setItemType(data?.itemType || DEFAULT_ITEM_TYPE);
-      setConsumptionMode(
-        data?.consumptionMode || DEFAULT_CONSUMPTION_MODE
-      );
+      setConsumptionMode(nextConsumptionMode);
+      setIsAllocated(nextIsAllocated);
       setTrackedBy(data?.trackedBy || DEFAULT_TRACKED_BY);
       setHasExpiry(
         data?.hasExpiry !== undefined && data?.hasExpiry !== null
@@ -94,11 +157,11 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           : String(DEFAULT_SAFETY_STOCK)
       );
       setUnitOfMeasure(nextUom);
-      setSameAsUnitOfMeasure(!hasAccountingUom);
-      setUnitOfAccounting(
-        hasAccountingUom
-          ? String(data.unitOfAccounting).trim()
-          : resolveFallbackAccountingUom(nextUom)
+      setSameAsUnitOfMeasure(!hasAllocationUom);
+      setUnitOfAllocation(
+        hasAllocationUom
+          ? String(data.unitOfAllocation).trim()
+          : resolveFallbackAllocationUom(nextUom)
       );
       setDescription(data?.description || "");
     } else {
@@ -119,27 +182,38 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       });
     }
 
-    const trimmedAccountingUom =
-      unitOfAccounting && String(unitOfAccounting).trim() !== ""
-        ? String(unitOfAccounting).trim()
-        : resolveFallbackAccountingUom(unitOfMeasure);
+    const trimmedAllocationUom =
+      unitOfAllocation && String(unitOfAllocation).trim() !== ""
+        ? String(unitOfAllocation).trim().toUpperCase()
+        : resolveFallbackAllocationUom(unitOfMeasure, effectiveUomOptions);
 
-    if (!sameAsUnitOfMeasure && !trimmedAccountingUom) {
+    if (!sameAsUnitOfMeasure && !trimmedAllocationUom) {
       return setErrors({
-        unitOfAccounting: "Please select a Unit of Accounting",
+        unitOfAllocation: "Please select a Unit of Allocation",
       });
     }
+
+    if (!sameAsUnitOfMeasure && trimmedAllocationUom === unitOfMeasure) {
+      return setErrors({
+        unitOfAllocation:
+          "Unit of Allocation must be different from Unit of Measure",
+      });
+    }
+
+    const effectiveIsAllocated =
+      consumptionMode === "REUSABLE" ? true : Boolean(isAllocated);
 
     const payload = {
       itemNumber,
       itemType,
       consumptionMode,
+      isAllocated: effectiveIsAllocated,
       trackedBy,
       hasExpiry,
       safetyStock: safetyStock === "" ? "" : Number(safetyStock),
       unitOfMeasure,
       description,
-      ...(sameAsUnitOfMeasure ? {} : { unitOfAccounting: trimmedAccountingUom }),
+      ...(sameAsUnitOfMeasure ? {} : { unitOfAllocation: trimmedAllocationUom }),
     };
 
     const [value, err] = await createItemValidate(payload);
@@ -157,17 +231,17 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     const requestBody = data?.id
       ? {
           ...validatedPayload,
-          unitOfAccounting: sameAsUnitOfMeasure ? null : trimmedAccountingUom,
+          unitOfAllocation: sameAsUnitOfMeasure ? null : trimmedAllocationUom,
         }
       : sameAsUnitOfMeasure
         ? Object.fromEntries(
             Object.entries(validatedPayload).filter(
-              ([key]) => key !== "unitOfAccounting"
+              ([key]) => key !== "unitOfAllocation"
             )
           )
         : {
             ...validatedPayload,
-            unitOfAccounting: trimmedAccountingUom,
+            unitOfAllocation: trimmedAllocationUom,
           };
 
     try {
@@ -192,12 +266,14 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     itemNumber,
     itemType,
     consumptionMode,
+    isAllocated,
     trackedBy,
     hasExpiry,
     safetyStock,
     unitOfMeasure,
     sameAsUnitOfMeasure,
-    unitOfAccounting,
+    unitOfAllocation,
+    effectiveUomOptions,
     description,
     data,
     handleSubmit,
@@ -278,18 +354,24 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
+              {/* Consumption Mode Dropdown */}
               <div className="col-md-6">
                 <label htmlFor="itemConsumptionModeId" className="form-label">
                   Consumption Mode <span className="text-danger">*</span>
                 </label>
                 <select
                   id="itemConsumptionModeId"
+                  disabled={isLockedByQuantity}
                   className={`form-select ${
                     errors?.consumptionMode ? "is-invalid" : ""
                   }`}
                   value={consumptionMode}
                   onChange={(e) => {
-                    setConsumptionMode(e.target.value);
+                    const nextMode = e.target.value;
+                    setConsumptionMode(nextMode);
+                    if (nextMode === "REUSABLE") {
+                      setIsAllocated(true);
+                    }
                     setErrors({});
                   }}
                 >
@@ -312,6 +394,75 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
+              {/* Allocated Yes/No Selection */}
+              <div className="col-md-12">
+                <span className="form-label d-block">
+                  Allocated <span className="text-danger">*</span>
+                </span>
+                <div className="d-flex gap-4">
+                  <div className="form-check">
+                    <input
+                      id="itemIsAllocatedYesId"
+                      name="itemIsAllocated"
+                      type="radio"
+                      disabled={isLockedByQuantity || isReusable}
+                      className={`form-check-input ${
+                        errors?.isAllocated ? "is-invalid" : ""
+                      }`}
+                      checked={Boolean(isAllocated)}
+                      onChange={() => {
+                        setIsAllocated(true);
+                        setErrors({});
+                      }}
+                    />
+                    <label
+                      htmlFor="itemIsAllocatedYesId"
+                      className="form-check-label"
+                    >
+                      Yes
+                    </label>
+                  </div>
+                  <div className="form-check">
+                    <input
+                      id="itemIsAllocatedNoId"
+                      name="itemIsAllocated"
+                      type="radio"
+                      disabled={isLockedByQuantity || isReusable}
+                      className={`form-check-input ${
+                        errors?.isAllocated ? "is-invalid" : ""
+                      }`}
+                      checked={!isAllocated}
+                      onChange={() => {
+                        setIsAllocated(false);
+                        setErrors({});
+                      }}
+                    />
+                    <label
+                      htmlFor="itemIsAllocatedNoId"
+                      className="form-check-label"
+                    >
+                      No
+                    </label>
+                  </div>
+                </div>
+                {isReusable && (
+                  <div className="form-text">
+                    Reusable items must be allocated.
+                  </div>
+                )}
+                {!isReusable && isEditing && (
+                  <div className="form-text">
+                    Can only be changed when the item has no intake records,
+                    open work orders, or open allocations.
+                  </div>
+                )}
+                {errors?.isAllocated && (
+                  <div className="invalid-feedback d-block">
+                    {errors.isAllocated}
+                  </div>
+                )}
+              </div>
+
               {/* Unit of Measure Dropdown */}
               <div className="col-md-6">
                 <label htmlFor="itemUnitOfMeasureId" className="form-label">
@@ -323,11 +474,17 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   className={`form-select ${errors?.unitOfMeasure ? "is-invalid" : ""}`}
                   value={unitOfMeasure}
                   onChange={(e) => {
-                    setUnitOfMeasure(e.target.value);
+                    const nextUom = e.target.value;
+                    setUnitOfMeasure(nextUom);
+                    if (!sameAsUnitOfMeasure && unitOfAllocation === nextUom) {
+                      setUnitOfAllocation(
+                        resolveFallbackAllocationUom(nextUom, effectiveUomOptions)
+                      );
+                    }
                     setErrors({});
                   }}
                 >
-                  {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                  {effectiveUomOptions.map((uom) => (
                     <option key={uom.value} value={uom.value}>
                       {uom.label}
                     </option>
@@ -338,9 +495,9 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
-              {/* Unit of Accounting */}
+              {/* Unit of Allocation */}
               <div className="col-md-6">
-                <span className="form-label d-block mb-1">Unit of Accounting</span>
+                <span className="form-label d-block mb-1">Unit of Allocation</span>
                 <div className="form-text mt-0 mb-2">Same As Unit of Measure?</div>
                 <div className="d-flex gap-4 mb-2">
                   <div className="form-check">
@@ -373,8 +530,13 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                       checked={!sameAsUnitOfMeasure}
                       onChange={() => {
                         setSameAsUnitOfMeasure(false);
-                        setUnitOfAccounting(
-                          (prev) => prev || resolveFallbackAccountingUom(unitOfMeasure)
+                        setUnitOfAllocation((prev) =>
+                          prev && prev !== unitOfMeasure
+                            ? prev
+                            : resolveFallbackAllocationUom(
+                                unitOfMeasure,
+                                effectiveUomOptions
+                              )
                         );
                         setErrors({});
                       }}
@@ -391,27 +553,27 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 {!sameAsUnitOfMeasure && (
                   <>
                     <select
-                      id="itemUnitOfAccountingId"
-                      aria-label="Unit of Accounting"
+                      id="itemUnitOfAllocationId"
+                      aria-label="Unit of Allocation"
                       disabled={isLockedByQuantity}
                       className={`form-select ${
-                        errors?.unitOfAccounting ? "is-invalid" : ""
+                        errors?.unitOfAllocation ? "is-invalid" : ""
                       }`}
-                      value={unitOfAccounting}
+                      value={unitOfAllocation}
                       onChange={(e) => {
-                        setUnitOfAccounting(e.target.value);
+                        setUnitOfAllocation(e.target.value);
                         setErrors({});
                       }}
                     >
-                      {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                      {allocationUomOptions.map((uom) => (
                         <option key={uom.value} value={uom.value}>
                           {uom.label}
                         </option>
                       ))}
                     </select>
-                    {errors?.unitOfAccounting && (
+                    {errors?.unitOfAllocation && (
                       <div className="invalid-feedback">
-                        {errors.unitOfAccounting}
+                        {errors.unitOfAllocation}
                       </div>
                     )}
                   </>
@@ -449,6 +611,8 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 <TextInput
                   id={"itemSafetyStockId"}
                   type={"number"}
+                  min={"0"}
+                  step={"any"}
                   label={"Safety Stock"}
                   placeholder={"Enter safety stock"}
                   errors={errors?.safetyStock}

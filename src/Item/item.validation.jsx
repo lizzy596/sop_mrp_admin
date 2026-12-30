@@ -1,49 +1,84 @@
 import { object, string, number, boolean } from "yup";
 import { validate } from "../shared/validation/validate";
+import {
+  ITEM_TYPES,
+  CONSUMPTION_MODE_OPTIONS,
+  TRACKED_BY_OPTIONS,
+  DEFAULT_ITEM_TYPE,
+  DEFAULT_CONSUMPTION_MODE,
+  DEFAULT_IS_ALLOCATED,
+  DEFAULT_TRACKED_BY,
+  DEFAULT_UNIT_OF_MEASURE,
+  DEFAULT_SAFETY_STOCK,
+} from "./item.constants";
 
-const ITEM_TYPES = ["BASE", "COMPONENT", "FINAL", "PACKAGING", "MRO"];
-const CONSUMPTION_MODE_VALUES = ["WORK_ORDER_DEDUCTED", "ALLOCATION_ONLY"];
-const TRACKED_BY_VALUES = ["UNTRACKED", "LOT", "SERIAL"];
-const UNIT_OF_MEASURE_VALUES = [
-  "EA",
-  "PCS",
-  "SET",
-  "BOX",
-  "CASE",
-  "PACK",
-  "ROLL",
-  "TUBE",
-  "KG",
-  "G",
-  "LB",
-  "OZ",
-  "L",
-  "ML",
-  "M",
-  "CM",
-  "FT",
-  "IN",
-];
+const ITEM_TYPE_VALUES = ITEM_TYPES.map((option) => option.value);
+const CONSUMPTION_MODE_VALUES = CONSUMPTION_MODE_OPTIONS.map(
+  (option) => option.value
+);
+const TRACKED_BY_VALUES = TRACKED_BY_OPTIONS.map((option) => option.value);
+
+const normalizeUom = (value) => {
+  if (value === null || value === undefined) return null;
+  const trimmed = String(value).trim().toUpperCase();
+  return trimmed === "" ? null : trimmed;
+};
 
 const createItemSchema = object({
-  itemNumber: string().trim().required(),
-  itemType: string().oneOf(ITEM_TYPES).required().default("BASE"),
+  itemNumber: string().trim().required("Item number is required"),
+  itemType: string()
+    .oneOf(ITEM_TYPE_VALUES)
+    .required("Item type is required")
+    .default(DEFAULT_ITEM_TYPE),
   consumptionMode: string()
     .oneOf(CONSUMPTION_MODE_VALUES)
-    .required()
-    .default("WORK_ORDER_DEDUCTED"),
-  trackedBy: string().oneOf(TRACKED_BY_VALUES).required().default("UNTRACKED"),
+    .required("Consumption mode is required")
+    .default(DEFAULT_CONSUMPTION_MODE),
+  isAllocated: boolean()
+    .required("Please select Yes or No for Allocated")
+    .default(DEFAULT_IS_ALLOCATED)
+    .test(
+      "reusable-requires-allocated",
+      "Reusable items must have Allocated set to Yes",
+      function (value) {
+        if (this.parent?.consumptionMode === "REUSABLE") {
+          return value === true;
+        }
+        return true;
+      }
+    ),
+  trackedBy: string()
+    .oneOf(TRACKED_BY_VALUES)
+    .required("Tracked by is required")
+    .default(DEFAULT_TRACKED_BY),
   hasExpiry: boolean()
     .nullable()
     .required("Please select Yes or No"),
   safetyStock: number()
-    .transform((value, originalValue) => (originalValue === "" ? undefined : value))
-    .integer()
-    .min(1)
-    .required()
-    .default(5),
-  unitOfMeasure: string().oneOf(UNIT_OF_MEASURE_VALUES).required().default("EA"),
-  unitOfAccounting: string().oneOf(UNIT_OF_MEASURE_VALUES).required().default("EA"),
+    .transform((value, originalValue) =>
+      originalValue === "" || originalValue === null ? undefined : value
+    )
+    .typeError("Safety stock must be a valid number")
+    .min(0, "Safety stock must be 0 or greater")
+    .required("Safety stock is required")
+    .default(DEFAULT_SAFETY_STOCK),
+  unitOfMeasure: string()
+    .transform((value) => normalizeUom(value) ?? "")
+    .required("Unit of Measure is required")
+    .default(DEFAULT_UNIT_OF_MEASURE),
+  unitOfAllocation: string()
+    .transform((value) => normalizeUom(value))
+    .nullable()
+    .optional()
+    .test(
+      "distinct-allocation-uom",
+      "Unit of Allocation must be different from Unit of Measure",
+      function (value) {
+        if (!value) return true;
+        const uom = normalizeUom(this.parent?.unitOfMeasure);
+        return value !== uom;
+      }
+    ),
   description: string().nullable(),
 });
 
