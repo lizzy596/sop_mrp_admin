@@ -1,5 +1,5 @@
 import { object, string } from "yup";
-import { validate } from "../shared/validation/validate";
+import { validate } from "../../shared/validation/validate";
 
 const normalizeCode = (value) => {
   if (value === null || value === undefined) return "";

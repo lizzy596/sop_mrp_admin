@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import allocationService from "../Allocations/allocation.service";
-import codesService from "../Codes/codes.service";
+import codesService from "../Labels/VarianceCode/varianceCode.service";
 import itemIntakeService from "../ItemIntake/itemIntake.service";
 import uomService from "../UOM/uom.service";
 

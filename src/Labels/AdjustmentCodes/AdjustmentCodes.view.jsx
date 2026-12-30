@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "react-query";
-import { DataTableCard } from "../shared/components";
-import useDataModal from "../shared/hooks/useDataModal";
-import useEditModal from "../shared/hooks/useEditModal";
-import { SearchDataProvider } from "../shared/context/search-context";
-import VarianceCodeEditModal from "./VarianceCodeEditModal";
-import VarianceCodeModal from "./VarianceCodeModal";
-import codesService from "./codes.service";
-import varianceCodeColumns from "./codes.table";
+import { DataTableCard } from "../../shared/components";
+import useCreateModal from "../../shared/hooks/useCreateModal";
+import useDataModal from "../../shared/hooks/useDataModal";
+import { SearchDataProvider } from "../../shared/context/search-context";
+import AdjustmentCodeCreateModal from "./AdjustmentCodeCreateModal";
+import AdjustmentCodeModal from "./AdjustmentCodeModal";
+import adjustmentCodeService from "./adjustmentCode.service";
+import adjustmentCodeColumns from "./adjustmentCodes.table";
 
-const extractVarianceCodeList = (response) => {
+const extractList = (response) => {
   const payload = response?.data ?? response;
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.results)) return payload.results;
@@ -23,7 +23,7 @@ const getErrorMessage = (error, fallback) =>
   error?.message ||
   fallback;
 
-const Codes = () => {
+const AdjustmentCodes = () => {
   const [search, setSearchState] = useState("");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -38,15 +38,15 @@ const Codes = () => {
     error: loadError,
     refetch,
   } = useQuery(
-    "varianceReasonCodes",
+    "adjustmentReasonCodes",
     async () => {
-      const response = await codesService.getAllVarianceCodes();
+      const response = await adjustmentCodeService.getAllAdjustmentCodes();
       if (response?.isError) {
         throw new Error(
-          response?.data?.message || "Failed to load variance reason codes."
+          response?.data?.message || "Failed to load adjustment reason codes."
         );
       }
-      return extractVarianceCodeList(response);
+      return extractList(response);
     },
     {
       keepPreviousData: true,
@@ -54,12 +54,7 @@ const Codes = () => {
   );
 
   const { selectedItem, setSelectedItem, isOpen, setIsOpen } = useDataModal();
-  const {
-    selectedEditItem,
-    setSelectedEditItem,
-    isEditOpen,
-    setIsEditOpen,
-  } = useEditModal();
+  const { isCreateOpen, setIsCreateOpen } = useCreateModal();
 
   const setSearch = useCallback((value) => {
     setSearchState(value);
@@ -102,44 +97,24 @@ const Codes = () => {
     return filteredAndSorted.slice(start, start + limit);
   }, [filteredAndSorted, currentPage, limit]);
 
-  const handleSaved = useCallback(
-    async (saved, wasEditing) => {
+  const handleCreated = useCallback(
+    async (created) => {
       setActionError("");
       await refetch();
       setActionNotice(
-        saved?.code
-          ? `Variance reason code "${saved.code}" ${wasEditing ? "updated" : "created"}.`
-          : `Variance reason code ${wasEditing ? "updated" : "created"}.`
+        created?.code
+          ? `Adjustment reason code "${created.code}" created.`
+          : "Adjustment reason code created."
       );
     },
     [refetch]
   );
 
-  const handleModalDeleted = useCallback(
-    async (deleted) => {
-      setActionError("");
-      const refreshed = await refetch();
-      const refreshedCount = Array.isArray(refreshed?.data)
-        ? refreshed.data.length
-        : 0;
-      const nextTotalPages = Math.max(1, Math.ceil(refreshedCount / limit));
-      if (page > nextTotalPages) {
-        setPage(nextTotalPages);
-      }
-      setActionNotice(
-        deleted?.code
-          ? `Variance reason code "${deleted.code}" deleted.`
-          : "Variance reason code deleted."
-      );
-    },
-    [limit, page, refetch]
-  );
-
-  const deleteCode = useCallback(
+  const deleteAdjustmentCode = useCallback(
     async (item) => {
       if (
         !window.confirm(
-          `Delete variance reason code "${item.code}" (${item.name})?`
+          `Delete adjustment reason code "${item.code}" (${item.name})?`
         )
       ) {
         return;
@@ -149,10 +124,13 @@ const Codes = () => {
       setActionNotice("");
       setIsDeleting(true);
       try {
-        const response = await codesService.deleteVarianceCode(item.code);
+        const response = await adjustmentCodeService.deleteAdjustmentCode(
+          item.code
+        );
         if (response?.isError) {
           throw new Error(
-            response?.data?.message || "Failed to delete variance reason code."
+            response?.data?.message ||
+              "Failed to delete adjustment reason code."
           );
         }
 
@@ -164,11 +142,11 @@ const Codes = () => {
         if (page > nextTotalPages) {
           setPage(nextTotalPages);
         }
-        setActionNotice(`Variance reason code "${item.code}" deleted.`);
+        setActionNotice(`Adjustment reason code "${item.code}" deleted.`);
       } catch (error) {
-        console.error("Failed to delete variance reason code:", error);
+        console.error("Failed to delete adjustment reason code:", error);
         setActionError(
-          getErrorMessage(error, "Failed to delete variance reason code.")
+          getErrorMessage(error, "Failed to delete adjustment reason code.")
         );
       } finally {
         setIsDeleting(false);
@@ -180,7 +158,7 @@ const Codes = () => {
   const displayError =
     actionError ||
     (loadError
-      ? getErrorMessage(loadError, "Failed to load variance reason codes.")
+      ? getErrorMessage(loadError, "Failed to load adjustment reason codes.")
       : "");
 
   return (
@@ -215,11 +193,10 @@ const Codes = () => {
               </div>
             )}
             <DataTableCard
-              title="Variance Reason Codes"
-              columns={varianceCodeColumns(
+              title="Adjustment Reason Codes"
+              columns={adjustmentCodeColumns(
                 setSelectedItem,
-                setSelectedEditItem,
-                deleteCode,
+                deleteAdjustmentCode,
                 isDeleting
               )}
             />
@@ -231,39 +208,31 @@ const Codes = () => {
                   onClick={() => {
                     setActionError("");
                     setActionNotice("");
-                    setSelectedEditItem(null);
-                    setIsEditOpen(true);
+                    setIsCreateOpen(true);
                   }}
                 >
-                  Create Variance Code
+                  Create Adjustment Code
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        <VarianceCodeModal
+        <AdjustmentCodeModal
           isOpen={isOpen}
           toggle={() => setIsOpen((previous) => !previous)}
           data={selectedItem}
         />
 
-        <VarianceCodeEditModal
-          key={selectedEditItem?.code ?? (isEditOpen ? "create" : "closed")}
-          isOpen={isEditOpen}
-          toggle={() => setIsEditOpen((previous) => !previous)}
-          data={selectedEditItem}
-          handleSubmit={handleSaved}
-          onDeleted={handleModalDeleted}
-          title={
-            selectedEditItem
-              ? "Edit Variance Reason Code"
-              : "Create Variance Reason Code"
-          }
+        <AdjustmentCodeCreateModal
+          isOpen={isCreateOpen}
+          toggle={() => setIsCreateOpen((previous) => !previous)}
+          handleSubmit={handleCreated}
+          title="Create Adjustment Reason Code"
         />
       </div>
     </SearchDataProvider>
   );
 };
 
-export default Codes;
+export default AdjustmentCodes;

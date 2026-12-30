@@ -5,8 +5,6 @@ import {
   faScrewdriver,
   faTableList,
   faRuler,
-  faFileInvoice,
-  faChartColumn,
   faCircleExclamation,
   faCircleCheck,
   faTriangleExclamation,
@@ -18,7 +16,9 @@ import {
   faGears,
   faChartPie,
   faTags,
-} from '@fortawesome/free-solid-svg-icons';
+  faArrowRightArrowLeft,
+  faSliders,
+} from "@fortawesome/free-solid-svg-icons";
 
 const sidebarMenuList = [
   // {
@@ -51,44 +51,41 @@ const sidebarMenuList = [
         icon: faTableList,
         roles: ["systemAdmin", "admin"],
       },
-  
       {
         label: "Allocations",
         path: "/inventory/allocations",
         icon: faChartPie,
         roles: ["systemAdmin", "admin"],
       },
-
     ],
   },
-    {
+  {
     label: "Production",
     path: "/production",
     icon: faIndustry,
     roles: ["systemAdmin", "admin"],
     subItems: [
-            {
+      {
         label: "Boms",
         path: "/production/boms",
         icon: faBomb,
         roles: ["systemAdmin", "admin"],
       },
-        {
-    label: "WorkOrders",
-    path: "production/workorders",
-    icon: faPersonDigging,
-    roles: ["systemAdmin", "admin"],
-  },
-  {
-    label: "Reservations",
-    path: "production/workorder-reservations",
-    icon: faRectangleList,
-    roles: ["systemAdmin", "admin"],
-  },
-
+      {
+        label: "WorkOrders",
+        path: "/production/workorders",
+        icon: faPersonDigging,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Reservations",
+        path: "/production/workorder-reservations",
+        icon: faRectangleList,
+        roles: ["systemAdmin", "admin"],
+      },
     ],
   },
-      {
+  {
     label: "System",
     path: "/system",
     icon: faGears,
@@ -107,14 +104,33 @@ const sidebarMenuList = [
         roles: ["systemAdmin", "admin"],
       },
       {
-        label: "Codes",
-        path: "/system/codes",
+        label: "System Labels",
+        path: "/system/labels",
         icon: faTags,
         roles: ["systemAdmin", "admin"],
+        subItems: [
+          {
+            label: "Transaction Types",
+            path: "/system/labels/transaction-types",
+            icon: faArrowRightArrowLeft,
+            roles: ["systemAdmin", "admin"],
+          },
+          {
+            label: "Variance Codes",
+            path: "/system/labels/codes",
+            icon: faRuler,
+            roles: ["systemAdmin", "admin"],
+          },
+          {
+            label: "Adjustment Codes",
+            path: "/system/labels/adjustment-codes",
+            icon: faSliders,
+            roles: ["systemAdmin", "admin"],
+          },
+        ],
       },
     ],
   },
-
   {
     label: "Alerts",
     path: "/alerts",

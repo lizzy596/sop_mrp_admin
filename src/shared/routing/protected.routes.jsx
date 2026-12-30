@@ -12,7 +12,9 @@ import Items from '../../Item/Items.view';
 import ItemIntake from '../../ItemIntake/itemIntake.view';
 import ItemUnitConversions from '../../ItemUnitConversion/ItemUnitConversions.view';
 import Uom from '../../UOM/Uom.view';
-import Codes from '../../Codes/Codes.view';
+import TransactionTypes from '../../Labels/TransactionTypes/TransactionTypes.view';
+import VarianceCodes from '../../Labels/VarianceCode/VarianceCodes.view';
+import AdjustmentCodes from '../../Labels/AdjustmentCodes/AdjustmentCodes.view';
 import Allocations from '../../Allocations/Allocations.view';
 import Boms from '../../Bom/Boms.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
@@ -65,11 +67,25 @@ const protectedRoutes = [
     element: Uom,
   },
   {
-    path: '/system/codes',
+    path: '/system/labels/transaction-types',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
-    element: Codes,
+    element: TransactionTypes,
+  },
+  {
+    path: '/system/labels/codes',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: VarianceCodes,
+  },
+  {
+    path: '/system/labels/adjustment-codes',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: AdjustmentCodes,
   },
       {
     path: '/inventory/allocations',
@@ -86,7 +102,7 @@ const protectedRoutes = [
     element: Boms,
   },
      {
-    path: 'production/workorders',
+    path: '/production/workorders',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
@@ -94,7 +110,7 @@ const protectedRoutes = [
   },
 
        {
-    path: 'production/workorder-reservations',
+    path: '/production/workorder-reservations',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],

@@ -1,7 +1,15 @@
-import React from 'react';
-import sidebarMenuList from '../../routing/sidebar.menu';
-import SideBarMenuItem from './SideBarMenuItem';
-import authService from '../../../Auth/auth.service';
+import sidebarMenuList from "../../routing/sidebar.menu";
+import SideBarMenuItem from "./SideBarMenuItem";
+import authService from "../../../Auth/auth.service";
+
+const filterSubItems = (subItems, userRole) =>
+  subItems
+    .filter((subItem) => !subItem?.roles || subItem.roles.includes(userRole))
+    .map((subItem) =>
+      subItem?.subItems?.length > 0
+        ? { ...subItem, subItems: filterSubItems(subItem.subItems, userRole) }
+        : subItem
+    );
 
 const SideBarMenuDev = () => {
   const userRole = authService.userValue?.role;
@@ -18,9 +26,7 @@ const SideBarMenuDev = () => {
           item?.subItems?.length > 0
             ? {
                 ...item,
-                subItems: item.subItems.filter(
-                  (subItem) => !subItem?.roles || subItem.roles.includes(userRole)
-                ),
+                subItems: filterSubItems(item.subItems, userRole),
               }
             : item;
 

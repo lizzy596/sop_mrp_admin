@@ -1,4 +1,4 @@
-import authHttp from "../Auth/authHttp.service";
+import authHttp from "../../Auth/authHttp.service";
 
 export function getAllVarianceCodes() {
   return authHttp.get("/api/variance-reason-codes");
