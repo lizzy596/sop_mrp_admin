@@ -17,9 +17,9 @@ const itemUnitConversionColumns = (
     sortable: true,
   },
   {
-    name: "Accounting UOM",
-    field: "accountingUom",
-    selector: (row) => <span className="name-text">{row?.accountingUom ?? "-"}</span>,
+    name: "Allocation UOM",
+    field: "allocationUom",
+    selector: (row) => <span className="name-text">{row?.allocationUom ?? "-"}</span>,
     sortable: true,
   },
   {

@@ -1,4 +1,5 @@
 import authService from "../Auth/auth.service";
+import { INTAKE_SOURCE_TYPE_OPTIONS } from "./itemIntake.constants";
 
 const formatDate = (value) => {
   if (!value) {
@@ -10,6 +11,17 @@ const formatDate = (value) => {
 
 const hasValue = (value) => value !== undefined && value !== null;
 
+const getSourceLabel = (sourceType, sourceId) => {
+  if (!sourceType && !hasValue(sourceId)) {
+    return "-";
+  }
+  const label =
+    INTAKE_SOURCE_TYPE_OPTIONS.find((opt) => opt.value === sourceType)?.label ??
+    sourceType ??
+    "-";
+  return hasValue(sourceId) ? `${label} #${sourceId}` : label;
+};
+
 const resolveReceivedDisplay = (row) => {
   const qty = hasValue(row?.receivedQuantity) ? row.receivedQuantity : row?.quantity ?? 0;
   const uom = row?.receivedUnitOfMeasure || row?.unitOfMeasure || "EA";
@@ -17,29 +29,32 @@ const resolveReceivedDisplay = (row) => {
 };
 
 const resolveConsumableDisplay = (row) => {
-  const qty = hasValue(row?.consumableQuantity)
-    ? row.consumableQuantity
-    : hasValue(row?.listedQuantity)
-      ? row.listedQuantity
-      : hasValue(row?.receivedQuantity)
-        ? row.receivedQuantity
-        : row?.quantity ?? 0;
+  const remaining = hasValue(row?.remainingConsumableQuantity)
+    ? row.remainingConsumableQuantity
+    : hasValue(row?.initialConsumableQuantity)
+      ? row.initialConsumableQuantity
+      : row?.receivedQuantity ?? 0;
+  const initial = hasValue(row?.initialConsumableQuantity)
+    ? row.initialConsumableQuantity
+    : remaining;
   const uom =
     row?.consumableUnitOfMeasure ||
-    row?.listedUnitOfMeasure ||
     row?.receivedUnitOfMeasure ||
     row?.unitOfMeasure ||
     "EA";
-  return `${qty} / ${uom}`;
+  return `${remaining} / ${initial} ${uom}`;
 };
 
-const resolveAccountingDisplay = (row) => {
-  const hasQty = hasValue(row?.accountingQuantity);
-  const uom = row?.accountingUnitOfMeasure;
-  if (!hasQty && !uom) {
+const resolveAllocationDisplay = (row) => {
+  const hasRemaining = hasValue(row?.remainingAllocationQuantity);
+  const hasInitial = hasValue(row?.initialAllocationQuantity);
+  const uom = row?.allocationUnitOfMeasure;
+  if (!hasRemaining && !hasInitial && !uom) {
     return "-";
   }
-  return `${hasQty ? row.accountingQuantity : "-"} / ${uom || "-"}`;
+  return `${hasRemaining ? row.remainingAllocationQuantity : "-"} / ${
+    hasInitial ? row.initialAllocationQuantity : "-"
+  } ${uom || "-"}`;
 };
 
 const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOpen) => {
@@ -63,20 +78,20 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
       sortable: true,
     },
     {
-      name: "Consumable",
-      field: "consumable_quantity",
-      width: "145px",
+      name: "Consumable (Rem/Init)",
+      field: "remaining_consumable_quantity",
+      width: "175px",
       selector: (row) => (
         <span className="name-text">{resolveConsumableDisplay(row)}</span>
       ),
       sortable: true,
     },
     {
-      name: "Accounting",
-      field: "accounting_quantity",
-      width: "145px",
+      name: "Allocation (Rem/Init)",
+      field: "remaining_allocation_quantity",
+      width: "170px",
       selector: (row) => (
-        <span className="name-text">{resolveAccountingDisplay(row)}</span>
+        <span className="name-text">{resolveAllocationDisplay(row)}</span>
       ),
       sortable: true,
     },
@@ -95,6 +110,13 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
       sortable: true,
     },
     {
+      name: "Section",
+      field: "section_number",
+      width: "95px",
+      selector: (row) => (hasValue(row?.sectionNumber) ? row.sectionNumber : "-"),
+      sortable: true,
+    },
+    {
       name: "Serial #",
       field: "serial_number",
       width: "130px",
@@ -106,6 +128,17 @@ const itemIntakeColumns = (setView, deleteById, setSelectedEditItem, setIsEditOp
       field: "expiration_date",
       width: "125px",
       selector: (row) => formatDate(row?.expirationDate),
+      sortable: true,
+    },
+    {
+      name: "Source",
+      field: "source_type",
+      width: "155px",
+      selector: (row) => (
+        <span className="name-text">
+          {getSourceLabel(row?.sourceType, row?.sourceId)}
+        </span>
+      ),
       sortable: true,
     },
     {

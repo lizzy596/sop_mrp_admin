@@ -27,9 +27,9 @@ const ensureSuccess = (response, fallback) => {
 };
 
 const hasDistinctUnits = (item) =>
-  Boolean(item?.unitOfAccounting) &&
+  Boolean(item?.unitOfAllocation) &&
   Boolean(item?.unitOfMeasure) &&
-  item.unitOfAccounting !== item.unitOfMeasure;
+  item.unitOfAllocation !== item.unitOfMeasure;
 
 const ItemUnitConversionEditModal = ({
   isOpen,
@@ -129,7 +129,7 @@ const ItemUnitConversionEditModal = ({
       const rate = Number(conversionRate);
       const cleanDescription = description.trim();
       if (!isEditing && (!selectedItem || !hasDistinctUnits(selectedItem))) {
-        setError("Select an item with distinct accounting and consumable units.");
+        setError("Select an item with distinct allocation and consumable units.");
         return;
       }
       if (!cleanDescription) {
@@ -209,9 +209,9 @@ const ItemUnitConversionEditModal = ({
     }
   }, [closeModal, data, handleSubmit]);
 
-  const accountingUom = isEditing
-    ? data?.accountingUom
-    : selectedItem?.unitOfAccounting;
+  const allocationUom = isEditing
+    ? data?.allocationUom
+    : selectedItem?.unitOfAllocation;
   const consumableUom = isEditing
     ? data?.consumableUom
     : selectedItem?.unitOfMeasure;
@@ -282,7 +282,7 @@ const ItemUnitConversionEditModal = ({
                 )}
                 {!isLoadingItems && !isEditing && items.length === 0 && !error && (
                   <div className="form-text">
-                    No items have distinct accounting and consumable units.
+                    No items have distinct allocation and consumable units.
                   </div>
                 )}
               </div>
@@ -301,13 +301,13 @@ const ItemUnitConversionEditModal = ({
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="conversionAccountingUom" className="form-label">
-                  Accounting UOM
+                <label htmlFor="conversionAllocationUom" className="form-label">
+                  Allocation UOM
                 </label>
                 <input
-                  id="conversionAccountingUom"
+                  id="conversionAllocationUom"
                   className="form-control"
-                  value={accountingUom ?? ""}
+                  value={allocationUom ?? ""}
                   readOnly
                   disabled
                 />
@@ -330,7 +330,7 @@ const ItemUnitConversionEditModal = ({
                 </label>
                 <div className="input-group">
                   <span className="input-group-text">
-                    1 {accountingUom || "accounting unit"} =
+                    1 {allocationUom || "allocation unit"} =
                   </span>
                   <input
                     id="conversionRate"
@@ -346,6 +346,12 @@ const ItemUnitConversionEditModal = ({
                     {consumableUom || "consumable units"}
                   </span>
                 </div>
+                {isEditing && (
+                  <div className="form-text">
+                    Conversion rate cannot be changed if referenced by item intake
+                    records.
+                  </div>
+                )}
               </div>
             </form>
           </div>

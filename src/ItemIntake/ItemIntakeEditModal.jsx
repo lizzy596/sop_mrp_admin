@@ -13,6 +13,7 @@ import {
   DEFAULT_UNIT_OF_MEASURE,
   INTAKE_STATUS_OPTIONS,
   DEFAULT_INTAKE_STATUS,
+  INTAKE_SOURCE_TYPE_OPTIONS,
 } from "./itemIntake.constants";
 
 const formatDateInput = (value) => {
@@ -46,25 +47,24 @@ const resolveItemRules = (item, fallbackData) => {
   const canonicalUnitOfMeasure =
     item?.unitOfMeasure ||
     fallbackData?.consumableUnitOfMeasure ||
-    fallbackData?.listedUnitOfMeasure ||
     fallbackData?.unitOfMeasure ||
     DEFAULT_UNIT_OF_MEASURE;
 
-  const canonicalAccountingUnit = item
-    ? item?.unitOfAccounting &&
-      item.unitOfAccounting !== canonicalUnitOfMeasure
-      ? item.unitOfAccounting
+  const canonicalAllocationUnit = item
+    ? item?.unitOfAllocation &&
+      item.unitOfAllocation !== canonicalUnitOfMeasure
+      ? item.unitOfAllocation
       : ""
-    : fallbackData?.accountingUnitOfMeasure || "";
+    : fallbackData?.allocationUnitOfMeasure || "";
 
   if (!item) {
     return {
       canonicalUnitOfMeasure,
-      canonicalAccountingUnit,
-      requiresAccountingQuantity: Boolean(canonicalAccountingUnit),
+      canonicalAllocationUnit,
+      requiresAllocationQuantity: Boolean(canonicalAllocationUnit),
       defaultReceivedUnitOfMeasure:
         fallbackData?.receivedUnitOfMeasure ||
-        canonicalAccountingUnit ||
+        canonicalAllocationUnit ||
         canonicalUnitOfMeasure,
       requiresExpiry: false,
       expiryDisabled: false,
@@ -99,17 +99,17 @@ const resolveItemRules = (item, fallbackData) => {
   } else if (rawTrackedBy === "BOTH" || rawTrackedBy === "LOT_AND_SERIAL") {
     requiresLot = true;
     requiresSerial = true;
-  } else if (rawTrackedBy === "NONE") {
+  } else if (rawTrackedBy === "NONE" || rawTrackedBy === "UNTRACKED") {
     requiresLot = false;
     requiresSerial = false;
   }
 
   return {
     canonicalUnitOfMeasure,
-    canonicalAccountingUnit,
-    requiresAccountingQuantity: Boolean(canonicalAccountingUnit),
+    canonicalAllocationUnit,
+    requiresAllocationQuantity: Boolean(canonicalAllocationUnit),
     defaultReceivedUnitOfMeasure:
-      canonicalAccountingUnit || canonicalUnitOfMeasure,
+      canonicalAllocationUnit || canonicalUnitOfMeasure,
     requiresExpiry,
     expiryDisabled: !requiresExpiry,
     requiresLot,
@@ -121,6 +121,7 @@ const resolveItemRules = (item, fallbackData) => {
 
 const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
+  const [uomOptions, setUomOptions] = useState(UNIT_OF_MEASURE_OPTIONS);
   const [itemOptions, setItemOptions] = useState([]);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [unitConversions, setUnitConversions] = useState([]);
@@ -135,15 +136,31 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [consumableUnitOfMeasure, setConsumableUnitOfMeasure] = useState(
     DEFAULT_UNIT_OF_MEASURE
   );
-  const [accountingQuantity, setAccountingQuantity] = useState("");
-  const [accountingUnitOfMeasure, setAccountingUnitOfMeasure] = useState("");
+  const [initialAllocationQuantity, setInitialAllocationQuantity] = useState("");
+  const [remainingAllocationQuantity, setRemainingAllocationQuantity] = useState("");
+  const [allocationUnitOfMeasure, setAllocationUnitOfMeasure] = useState("");
+  const [remainingConsumableQuantity, setRemainingConsumableQuantity] = useState("");
+  const [remainingManuallyEdited, setRemainingManuallyEdited] = useState(false);
   const [status, setStatus] = useState(DEFAULT_INTAKE_STATUS);
   const [lotNumber, setLotNumber] = useState("");
+  const [sectionNumber, setSectionNumber] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
   const [serialNumbersText, setSerialNumbersText] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
+  const [sourceType, setSourceType] = useState("");
+  const [sourceId, setSourceId] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
+
+  const isEditing = Boolean(data?.id);
+  const hasDeductions =
+    isEditing &&
+    data?.remainingConsumableQuantity !== undefined &&
+    data?.remainingConsumableQuantity !== null &&
+    data?.initialConsumableQuantity !== undefined &&
+    data?.initialConsumableQuantity !== null &&
+    Number(data.remainingConsumableQuantity) <
+      Number(data.initialConsumableQuantity);
 
   const selectedItem = useMemo(
     () => itemOptions.find((item) => item?.itemNumber === itemNumber) || null,
@@ -155,36 +172,59 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     [selectedItem, data]
   );
 
-  const showAccountingFields =
-    !selectedItem || Boolean(fieldRules.canonicalAccountingUnit);
+  const showAllocationFields =
+    !selectedItem || Boolean(fieldRules.canonicalAllocationUnit);
   const showLotField = !selectedItem || fieldRules.requiresLot;
   const showSerialField = !selectedItem || fieldRules.requiresSerial;
   const showExpirationField = !selectedItem || fieldRules.requiresExpiry;
 
   const needsUnitConversion =
-    Boolean(fieldRules.canonicalAccountingUnit) &&
-    fieldRules.canonicalAccountingUnit !== fieldRules.canonicalUnitOfMeasure;
+    Boolean(fieldRules.canonicalAllocationUnit) &&
+    fieldRules.canonicalAllocationUnit !== fieldRules.canonicalUnitOfMeasure;
+
+  const effectiveUomOptions = useMemo(() => {
+    const map = new Map(uomOptions.map((opt) => [opt.value, opt]));
+    for (const candidate of [
+      fieldRules.canonicalUnitOfMeasure,
+      fieldRules.canonicalAllocationUnit,
+      receivedUnitOfMeasure,
+      allocationUnitOfMeasure,
+    ]) {
+      const code = candidate ? String(candidate).trim().toUpperCase() : "";
+      if (code && !map.has(code)) {
+        map.set(code, { value: code, label: code });
+      }
+    }
+    return Array.from(map.values());
+  }, [
+    uomOptions,
+    fieldRules.canonicalUnitOfMeasure,
+    fieldRules.canonicalAllocationUnit,
+    receivedUnitOfMeasure,
+    allocationUnitOfMeasure,
+  ]);
 
   const availableReceivedUnitOptions = useMemo(() => {
     if (!selectedItem) {
-      return UNIT_OF_MEASURE_OPTIONS;
+      return effectiveUomOptions;
     }
 
     const units = new Set([
       fieldRules.canonicalUnitOfMeasure,
-      fieldRules.canonicalAccountingUnit,
+      fieldRules.canonicalAllocationUnit,
     ]);
 
-    return UNIT_OF_MEASURE_OPTIONS.filter((option) => units.has(option.value));
+    return effectiveUomOptions.filter((option) => units.has(option.value));
   }, [
-    fieldRules.canonicalAccountingUnit,
+    effectiveUomOptions,
+    fieldRules.canonicalAllocationUnit,
     fieldRules.canonicalUnitOfMeasure,
     selectedItem,
   ]);
 
   const matchingUnitConversions = unitConversions.filter(
     (conversion) =>
-      conversion?.accountingUom === fieldRules.canonicalAccountingUnit &&
+      conversion?.allocationUom === fieldRules.canonicalAllocationUnit &&
       conversion?.consumableUom === fieldRules.canonicalUnitOfMeasure
   );
   const selectedConversion = matchingUnitConversions.find(
@@ -194,9 +234,9 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const conversionRateIsValid =
     Number.isFinite(selectedConversionRate) && selectedConversionRate > 0;
   const quantityToConvert = needsUnitConversion
-    ? accountingQuantity
-    : fieldRules.canonicalAccountingUnit
-      ? accountingQuantity
+    ? initialAllocationQuantity
+    : fieldRules.canonicalAllocationUnit
+      ? initialAllocationQuantity
       : receivedUnitOfMeasure === fieldRules.canonicalUnitOfMeasure
         ? receivedQuantity
         : "";
@@ -204,12 +244,12 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     ? conversionRateIsValid
       ? selectedConversionRate
       : null
-    : fieldRules.canonicalAccountingUnit
+    : fieldRules.canonicalAllocationUnit
       ? 1
       : receivedUnitOfMeasure === fieldRules.canonicalUnitOfMeasure
         ? 1
         : null;
-  const consumableQuantity =
+  const initialConsumableQuantity =
     quantityConversionRate !== null &&
     quantityToConvert !== "" &&
     Number.isFinite(Number(quantityToConvert))
@@ -226,13 +266,19 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setReceivedUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
     setUnitConversionId("");
     setConsumableUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
-    setAccountingQuantity("");
-    setAccountingUnitOfMeasure("");
+    setInitialAllocationQuantity("");
+    setRemainingAllocationQuantity("");
+    setAllocationUnitOfMeasure("");
+    setRemainingConsumableQuantity("");
+    setRemainingManuallyEdited(false);
     setStatus(DEFAULT_INTAKE_STATUS);
     setLotNumber("");
+    setSectionNumber("");
     setSerialNumber("");
     setSerialNumbersText("");
     setExpirationDate("");
+    setSourceType("");
+    setSourceId("");
     setDescription("");
     setNotes("");
     setErrors({});
@@ -244,15 +290,37 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     }
 
     let active = true;
-    const loadItems = async () => {
+    const loadInitialLookups = async () => {
       setIsLoadingItems(true);
       try {
-        const res = await itemService.getAllItems({ page: 1, limit: 1000 });
+        const [itemsRes, uomRes] = await Promise.all([
+          itemService.getAllItems({ page: 1, limit: 1000 }),
+          itemService.getUnitsOfMeasure().catch(() => null),
+        ]);
         if (!active) {
           return;
         }
-        const list = extractItemsList(res);
-        setItemOptions(list);
+        setItemOptions(extractItemsList(itemsRes));
+
+        if (uomRes && !uomRes.isError) {
+          const uomList = Array.isArray(uomRes?.data)
+            ? uomRes.data
+            : Array.isArray(uomRes?.data?.results)
+              ? uomRes.data.results
+              : [];
+          const mappedUoms = uomList
+            .filter((uom) => uom?.code)
+            .map((uom) => {
+              const code = String(uom.code).trim().toUpperCase();
+              return {
+                value: code,
+                label: uom?.name ? `${uom.name} (${code})` : code,
+              };
+            });
+          if (mappedUoms.length > 0) {
+            setUomOptions(mappedUoms);
+          }
+        }
       } catch (error) {
         console.error("Failed to load item numbers:", error);
         if (active) {
@@ -265,7 +333,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       }
     };
 
-    loadItems();
+    loadInitialLookups();
     return () => {
       active = false;
     };
@@ -341,29 +409,53 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         DEFAULT_UNIT_OF_MEASURE;
       const initialConsumableUom =
         data?.consumableUnitOfMeasure ||
-        data?.listedUnitOfMeasure ||
         data?.unitOfMeasure ||
         DEFAULT_UNIT_OF_MEASURE;
-      const initialAccountingQty =
-        data?.accountingQuantity !== undefined && data?.accountingQuantity !== null
-          ? String(data.accountingQuantity)
+      const nextInitialAllocationQty =
+        data?.initialAllocationQuantity !== undefined &&
+        data?.initialAllocationQuantity !== null
+          ? String(data.initialAllocationQuantity)
           : "";
-      const initialAccountingUom = data?.accountingUnitOfMeasure || "";
+      const nextRemainingAllocationQty =
+        data?.remainingAllocationQuantity !== undefined &&
+        data?.remainingAllocationQuantity !== null
+          ? String(data.remainingAllocationQuantity)
+          : "";
+      const nextAllocationUom = data?.allocationUnitOfMeasure || "";
+      const nextRemainingConsumableQty =
+        data?.remainingConsumableQuantity !== undefined &&
+        data?.remainingConsumableQuantity !== null
+          ? String(data.remainingConsumableQuantity)
+          : "";
 
       setItemNumber(data?.itemNumber || "");
       setReceivedQuantity(initialReceivedQty);
       setReceivedUnitOfMeasure(initialReceivedUom);
       setConsumableUnitOfMeasure(initialConsumableUom);
-      setAccountingQuantity(initialAccountingQty);
-      setAccountingUnitOfMeasure(initialAccountingUom);
+      setInitialAllocationQuantity(nextInitialAllocationQty);
+      setRemainingAllocationQuantity(nextRemainingAllocationQty);
+      setAllocationUnitOfMeasure(nextAllocationUom);
+      setRemainingConsumableQuantity(nextRemainingConsumableQty);
+      setRemainingManuallyEdited(false);
       setUnitConversionId(
         data?.unitConversionId != null ? String(data.unitConversionId) : ""
       );
       setStatus(data?.status || DEFAULT_INTAKE_STATUS);
       setLotNumber(data?.lotNumber || "");
+      setSectionNumber(
+        data?.sectionNumber !== undefined && data?.sectionNumber !== null
+          ? String(data.sectionNumber)
+          : ""
+      );
       setSerialNumber(data?.serialNumber || "");
       setSerialNumbersText(data?.serialNumber || "");
       setExpirationDate(formatDateInput(data?.expirationDate));
+      setSourceType(data?.sourceType || "");
+      setSourceId(
+        data?.sourceId !== undefined && data?.sourceId !== null
+          ? String(data.sourceId)
+          : ""
+      );
       setDescription(data?.description || "");
       setNotes(data?.notes || "");
     } else {
@@ -376,13 +468,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setConsumableUnitOfMeasure(fieldRules.canonicalUnitOfMeasure);
 
     if (!selectedItem) {
-      setAccountingUnitOfMeasure(data?.accountingUnitOfMeasure || "");
+      setAllocationUnitOfMeasure(data?.allocationUnitOfMeasure || "");
       return;
     }
 
-    setAccountingUnitOfMeasure(fieldRules.canonicalAccountingUnit);
-    if (!fieldRules.canonicalAccountingUnit) {
-      setAccountingQuantity("");
+    setAllocationUnitOfMeasure(fieldRules.canonicalAllocationUnit);
+    if (!fieldRules.canonicalAllocationUnit) {
+      setInitialAllocationQuantity("");
+      setRemainingAllocationQuantity("");
     }
 
     if (!data?.id) {
@@ -394,12 +487,13 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     }
     if (fieldRules.lotDisabled) {
       setLotNumber("");
+      setSectionNumber("");
     }
     if (fieldRules.serialDisabled) {
       setSerialNumber("");
       setSerialNumbersText("");
     }
-  }, [selectedItem, fieldRules, data?.id, data?.accountingUnitOfMeasure]);
+  }, [selectedItem, fieldRules, data?.id, data?.allocationUnitOfMeasure]);
 
   const closeModal = useCallback(() => {
     toggle();
@@ -416,7 +510,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       fieldErrors.itemNumber = "Wait for items to finish loading";
     }
     if (
-      !fieldRules.canonicalAccountingUnit &&
+      !fieldRules.canonicalAllocationUnit &&
       receivedUnitOfMeasure !== fieldRules.canonicalUnitOfMeasure
     ) {
       fieldErrors.receivedUnitOfMeasure =
@@ -437,32 +531,98 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         "The selected conversion is unavailable for this item's current units";
     }
     if (
-      consumableQuantity === "" ||
-      Number.isNaN(Number(consumableQuantity)) ||
-      Number(consumableQuantity) <= 0
+      initialConsumableQuantity === "" ||
+      Number.isNaN(Number(initialConsumableQuantity)) ||
+      Number(initialConsumableQuantity) <= 0
     ) {
-      fieldErrors.consumableQuantity = "Calculated consumable quantity must be greater than 0";
+      fieldErrors.initialConsumableQuantity =
+        "Calculated initial consumable quantity must be greater than 0";
     }
 
-    const effectiveAccountingUnit = selectedItem
-      ? fieldRules.canonicalAccountingUnit
-      : accountingUnitOfMeasure;
-    const hasAccountingQty =
-      showAccountingFields &&
-      accountingQuantity !== "" &&
-      accountingQuantity !== null;
-    const hasAccountingUom = Boolean(effectiveAccountingUnit);
+    const effectiveAllocationUnit = selectedItem
+      ? fieldRules.canonicalAllocationUnit
+      : allocationUnitOfMeasure;
+    const hasAllocationQty =
+      showAllocationFields &&
+      initialAllocationQuantity !== "" &&
+      initialAllocationQuantity !== null;
+    const hasAllocationUom = Boolean(effectiveAllocationUnit);
 
-    if (hasAccountingUom && !hasAccountingQty) {
-      fieldErrors.accountingQuantity = `Accounting quantity (${effectiveAccountingUnit}) is required for this item`;
-    } else if (hasAccountingQty && !hasAccountingUom) {
-      fieldErrors.accountingUnitOfMeasure =
-        "Select an accounting unit of measure or clear accounting quantity";
+    if (hasAllocationUom && !hasAllocationQty) {
+      fieldErrors.initialAllocationQuantity = `Initial allocation quantity (${effectiveAllocationUnit}) is required for this item`;
+    } else if (hasAllocationQty && !hasAllocationUom) {
+      fieldErrors.allocationUnitOfMeasure =
+        "Select an allocation unit of measure or clear allocation quantity";
     } else if (
-      hasAccountingQty &&
-      (Number.isNaN(Number(accountingQuantity)) || Number(accountingQuantity) <= 0)
+      hasAllocationQty &&
+      (Number.isNaN(Number(initialAllocationQuantity)) ||
+        Number(initialAllocationQuantity) <= 0)
     ) {
-      fieldErrors.accountingQuantity = "Accounting quantity must be greater than 0";
+      fieldErrors.initialAllocationQuantity =
+        "Initial allocation quantity must be greater than 0";
+    }
+
+    let resolvedRemainingConsumable = null;
+    let resolvedRemainingAllocation = null;
+    if (isEditing) {
+      const effectiveRemainingConsumableStr =
+        remainingManuallyEdited || hasDeductions
+          ? remainingConsumableQuantity
+          : status === "CONSUMED"
+            ? "0"
+            : initialConsumableQuantity;
+
+      if (effectiveRemainingConsumableStr !== "") {
+        const parsedRemaining = Number(effectiveRemainingConsumableStr);
+        const parsedInitial = Number(initialConsumableQuantity);
+        if (Number.isNaN(parsedRemaining) || parsedRemaining < 0) {
+          fieldErrors.remainingConsumableQuantity =
+            "Remaining consumable quantity must be 0 or greater";
+        } else if (
+          Number.isFinite(parsedInitial) &&
+          parsedRemaining > parsedInitial
+        ) {
+          fieldErrors.remainingConsumableQuantity =
+            "Remaining consumable quantity cannot exceed initial consumable quantity";
+        } else if (status === "CONSUMED" && parsedRemaining !== 0) {
+          fieldErrors.remainingConsumableQuantity =
+            "Remaining consumable quantity must be 0 when status is CONSUMED";
+        } else if (status !== "CONSUMED" && parsedRemaining <= 0) {
+          fieldErrors.remainingConsumableQuantity =
+            "Remaining consumable quantity must be greater than 0 unless status is CONSUMED";
+        } else {
+          resolvedRemainingConsumable = parsedRemaining;
+        }
+      }
+
+      if (hasAllocationQty && hasAllocationUom) {
+        const effectiveRemainingAllocationStr =
+          remainingManuallyEdited || hasDeductions
+            ? remainingAllocationQuantity
+            : status === "CONSUMED"
+              ? "0"
+              : initialAllocationQuantity;
+
+        if (effectiveRemainingAllocationStr !== "") {
+          const parsedRemAlloc = Number(effectiveRemainingAllocationStr);
+          const parsedInitAlloc = Number(initialAllocationQuantity);
+          if (Number.isNaN(parsedRemAlloc) || parsedRemAlloc < 0) {
+            fieldErrors.remainingAllocationQuantity =
+              "Remaining allocation quantity must be 0 or greater";
+          } else if (
+            Number.isFinite(parsedInitAlloc) &&
+            parsedRemAlloc > parsedInitAlloc
+          ) {
+            fieldErrors.remainingAllocationQuantity =
+              "Remaining allocation quantity cannot exceed initial allocation quantity";
+          } else if (status === "CONSUMED" && parsedRemAlloc !== 0) {
+            fieldErrors.remainingAllocationQuantity =
+              "Remaining allocation quantity must be 0 when status is CONSUMED";
+          } else {
+            resolvedRemainingAllocation = parsedRemAlloc;
+          }
+        }
+      }
     }
 
     if (fieldRules.requiresExpiry && !expirationDate) {
@@ -471,8 +631,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     if (fieldRules.requiresLot && !lotNumber.trim()) {
       fieldErrors.lotNumber = "Lot number is required for this item";
     }
+    if (sectionNumber !== "" && !lotNumber.trim()) {
+      fieldErrors.sectionNumber = "Section number requires a lot number";
+    }
+    if (sourceId !== "" && !sourceType) {
+      fieldErrors.sourceType = "Source type is required when source ID is provided";
+    }
     if (fieldRules.requiresSerial && !serialNumber.trim()) {
-      if (data?.id) {
+      if (isEditing) {
         fieldErrors.serialNumber = "Serial number is required for this item";
       }
     }
@@ -481,8 +647,8 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       .split(/\r?\n/)
       .map((number) => number.trim())
       .filter(Boolean);
-    if (fieldRules.requiresSerial && !data?.id) {
-      const expectedSerialCount = Number(consumableQuantity);
+    if (fieldRules.requiresSerial && !isEditing) {
+      const expectedSerialCount = Number(initialConsumableQuantity);
       if (
         !Number.isInteger(expectedSerialCount) ||
         serialNumbers.length !== expectedSerialCount
@@ -507,40 +673,60 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
           ? Number(data.receivedBy)
           : null;
 
-    const effectiveAccountingQuantity =
-      hasAccountingQty && hasAccountingUom ? Number(accountingQuantity) : null;
-    const normalizedAccountingUnit =
-      hasAccountingQty && hasAccountingUom ? effectiveAccountingUnit : null;
+    const effectiveInitialAllocationQuantity =
+      hasAllocationQty && hasAllocationUom
+        ? Number(initialAllocationQuantity)
+        : null;
+    const normalizedAllocationUnit =
+      hasAllocationQty && hasAllocationUom ? effectiveAllocationUnit : null;
 
-    const effectiveLotNumber = fieldRules.lotDisabled ? null : lotNumber.trim() || null;
+    const effectiveLotNumber = fieldRules.lotDisabled
+      ? null
+      : lotNumber.trim() || null;
+    const effectiveSectionNumber =
+      fieldRules.lotDisabled || !effectiveLotNumber || sectionNumber === ""
+        ? null
+        : Number(sectionNumber);
     const effectiveSerialNumber = fieldRules.serialDisabled
       ? null
       : serialNumber.trim() || null;
     const effectiveExpirationDate = fieldRules.expiryDisabled
       ? null
       : expirationDate || null;
+    const effectiveSourceType = sourceType || null;
+    const effectiveSourceId =
+      effectiveSourceType && sourceId !== "" ? Number(sourceId) : null;
 
     const payload = {
       itemNumber,
       receivedQuantity: receivedQuantity === "" ? "" : Number(receivedQuantity),
       receivedUnitOfMeasure,
-      consumableQuantity: null,
+      initialConsumableQuantity: null,
       consumableUnitOfMeasure: fieldRules.canonicalUnitOfMeasure,
-      accountingQuantity: effectiveAccountingQuantity,
-      accountingUnitOfMeasure: normalizedAccountingUnit,
+      initialAllocationQuantity: effectiveInitialAllocationQuantity,
+      allocationUnitOfMeasure: normalizedAllocationUnit,
       unitConversionId: unitConversionId ? Number(unitConversionId) : null,
       status,
       lotNumber: effectiveLotNumber,
-      ...(data?.id
-        ? { serialNumber: effectiveSerialNumber }
+      sectionNumber: effectiveSectionNumber,
+      ...(isEditing
+        ? {
+            serialNumber: effectiveSerialNumber,
+            remainingConsumableQuantity: resolvedRemainingConsumable,
+            remainingAllocationQuantity: resolvedRemainingAllocation,
+          }
         : { serialNumbers: fieldRules.serialDisabled ? [] : serialNumbers }),
       expirationDate: effectiveExpirationDate,
+      sourceType: effectiveSourceType,
+      sourceId: effectiveSourceId,
       description: description.trim() || null,
       notes: notes.trim() || null,
       receivedBy: resolvedReceivedBy,
     };
 
-    const validateFn = data?.id ? updateItemIntakeValidate : createItemIntakeValidate;
+    const validateFn = isEditing
+      ? updateItemIntakeValidate
+      : createItemIntakeValidate;
     const [value, err] = await validateFn(payload);
     if (err) {
       return setErrors({ [err.path]: err?.message || "Invalid field value" });
@@ -549,14 +735,21 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     const formattedPayload = {
       ...value,
       receivedUnitOfMeasure,
-      consumableQuantity: null,
+      initialConsumableQuantity: null,
       consumableUnitOfMeasure: fieldRules.canonicalUnitOfMeasure,
-      accountingQuantity: effectiveAccountingQuantity,
-      accountingUnitOfMeasure: normalizedAccountingUnit,
+      initialAllocationQuantity: effectiveInitialAllocationQuantity,
+      allocationUnitOfMeasure: normalizedAllocationUnit,
       unitConversionId: unitConversionId ? Number(unitConversionId) : null,
       lotNumber: effectiveLotNumber,
-      ...(data?.id
-        ? { serialNumber: effectiveSerialNumber }
+      sectionNumber: effectiveSectionNumber,
+      sourceType: effectiveSourceType,
+      sourceId: effectiveSourceId,
+      ...(isEditing
+        ? {
+            serialNumber: effectiveSerialNumber,
+            remainingConsumableQuantity: resolvedRemainingConsumable,
+            remainingAllocationQuantity: resolvedRemainingAllocation,
+          }
         : { serialNumbers: fieldRules.serialDisabled ? [] : serialNumbers }),
       expirationDate: value.expirationDate
         ? new Date(value.expirationDate).toISOString().slice(0, 10)
@@ -564,13 +757,13 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     };
 
     try {
-      const res = data?.id
+      const res = isEditing
         ? await itemIntakeService.updateItemIntake(data.id, formattedPayload)
         : await itemIntakeService.createItemIntake(formattedPayload);
 
       if (res?.isError) {
         return setErrors({
-          itemNumber: res?.data?.message || "Failed to save item intake",
+          form: res?.data?.message || "Failed to save item intake",
         });
       }
 
@@ -578,17 +771,20 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       closeModal();
     } catch (error) {
       console.error("Failed to save item intake:", error);
-      setErrors({ itemNumber: error?.message || "Unexpected error occurred" });
+      setErrors({ form: error?.message || "Unexpected error occurred" });
     }
   }, [
     itemNumber,
     receivedQuantity,
     receivedUnitOfMeasure,
-    consumableQuantity,
-    accountingQuantity,
-    accountingUnitOfMeasure,
+    initialConsumableQuantity,
+    initialAllocationQuantity,
+    remainingConsumableQuantity,
+    remainingAllocationQuantity,
+    remainingManuallyEdited,
+    allocationUnitOfMeasure,
     selectedItem,
-    showAccountingFields,
+    showAllocationFields,
     fieldRules,
     needsUnitConversion,
     unitConversionId,
@@ -597,11 +793,16 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     isLoadingConversions,
     isLoadingItems,
     conversionLoadError,
+    isEditing,
+    hasDeductions,
     status,
     lotNumber,
+    sectionNumber,
     serialNumber,
     serialNumbersText,
     expirationDate,
+    sourceType,
+    sourceId,
     description,
     notes,
     data,
@@ -611,6 +812,20 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
 
   const hasCurrentItemInOptions =
     !itemNumber || itemOptions.some((item) => item?.itemNumber === itemNumber);
+
+  const displayedRemainingConsumable =
+    remainingManuallyEdited || hasDeductions
+      ? remainingConsumableQuantity
+      : status === "CONSUMED"
+        ? "0"
+        : initialConsumableQuantity || remainingConsumableQuantity;
+
+  const displayedRemainingAllocation =
+    remainingManuallyEdited || hasDeductions
+      ? remainingAllocationQuantity
+      : status === "CONSUMED"
+        ? "0"
+        : initialAllocationQuantity || remainingAllocationQuantity;
 
   return (
     <div
@@ -633,6 +848,19 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
             ></button>
           </div>
           <div className="modal-body">
+            {errors?.form && (
+              <div className="alert alert-danger" role="alert">
+                {errors.form}
+              </div>
+            )}
+
+            {hasDeductions && (
+              <div className="form-text text-muted mb-2">
+                Item, unit conversion, and initial quantities cannot be changed
+                after deductions have been recorded against this intake.
+              </div>
+            )}
+
             <form className="row g-3" onSubmit={(e) => e.preventDefault()}>
               <div className="col-md-6">
                 <label htmlFor="intakeItemNumberId" className="form-label">
@@ -642,10 +870,11 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   id="intakeItemNumberId"
                   className={`form-select ${errors?.itemNumber ? "is-invalid" : ""}`}
                   value={itemNumber}
-                  disabled={isLoadingItems}
+                  disabled={isLoadingItems || hasDeductions}
                   onChange={(e) => {
                     setItemNumber(e.target.value);
-                    setAccountingQuantity("");
+                    setInitialAllocationQuantity("");
+                    setRemainingAllocationQuantity("");
                     setUnitConversionId("");
                     setErrors({});
                   }}
@@ -688,7 +917,15 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   className={`form-select ${errors?.status ? "is-invalid" : ""}`}
                   value={status}
                   onChange={(e) => {
-                    setStatus(e.target.value);
+                    const nextStatus = e.target.value;
+                    setStatus(nextStatus);
+                    if (isEditing && nextStatus === "CONSUMED") {
+                      setRemainingConsumableQuantity("0");
+                      if (showAllocationFields) {
+                        setRemainingAllocationQuantity("0");
+                      }
+                      setRemainingManuallyEdited(true);
+                    }
                     setErrors({});
                   }}
                 >
@@ -718,6 +955,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                     }`}
                     value={unitConversionId}
                     disabled={
+                      hasDeductions ||
                       isLoadingItems ||
                       isLoadingConversions ||
                       matchingUnitConversions.length === 0
@@ -732,13 +970,13 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                         ? "Loading conversions..."
                         : conversionLoadError
                           ? "Unable to load conversions"
-                        : matchingUnitConversions.length > 0
-                          ? "Select a conversion"
-                          : "No conversions configured"}
+                          : matchingUnitConversions.length > 0
+                            ? "Select a conversion"
+                            : "No conversions configured"}
                     </option>
                     {matchingUnitConversions.map((conversion) => (
                       <option key={conversion.id} value={conversion.id}>
-                        {conversion.description} (1 {conversion.accountingUom} ={" "}
+                        {conversion.description} (1 {conversion.allocationUom} ={" "}
                         {conversion.conversionRate} {conversion.consumableUom})
                       </option>
                     ))}
@@ -752,11 +990,11 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                     !isLoadingConversions &&
                     !conversionLoadError &&
                     matchingUnitConversions.length === 0 && (
-                    <div className="form-text">
-                      Create a conversion in Inventory &gt; Item Unit Conversions
-                      before submitting this intake.
-                    </div>
-                  )}
+                      <div className="form-text">
+                        Create a conversion in Inventory &gt; Item Unit
+                        Conversions before submitting this intake.
+                      </div>
+                    )}
                 </div>
               )}
 
@@ -769,6 +1007,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   placeholder={"Enter received quantity"}
                   errors={errors?.receivedQuantity}
                   required={true}
+                  disabled={hasDeductions}
                   value={receivedQuantity}
                   setValue={setReceivedQuantity}
                   onFocus={() => setErrors({})}
@@ -788,7 +1027,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                     errors?.receivedUnitOfMeasure ? "is-invalid" : ""
                   }`}
                   value={receivedUnitOfMeasure}
-                  disabled={isLoadingConversions}
+                  disabled={isLoadingConversions || hasDeductions}
                   onChange={(e) => {
                     setReceivedUnitOfMeasure(e.target.value);
                     setErrors({});
@@ -801,11 +1040,12 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   ))}
                   {!availableReceivedUnitOptions.some(
                     (option) => option.value === receivedUnitOfMeasure
-                  ) && receivedUnitOfMeasure && (
-                    <option value={receivedUnitOfMeasure}>
-                      {receivedUnitOfMeasure} (existing intake)
-                    </option>
-                  )}
+                  ) &&
+                    receivedUnitOfMeasure && (
+                      <option value={receivedUnitOfMeasure}>
+                        {receivedUnitOfMeasure} (existing intake)
+                      </option>
+                    )}
                 </select>
                 {errors?.receivedUnitOfMeasure && (
                   <div className="invalid-feedback">
@@ -814,118 +1054,161 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 )}
               </div>
 
-              {showAccountingFields && (
+              {showAllocationFields && (
                 <>
-                  <div className="col-md-6">
+                  <div className={isEditing ? "col-md-4" : "col-md-6"}>
                     <TextInput
-                      id={"intakeAccountingQuantityId"}
+                      id={"intakeInitialAllocationQuantityId"}
                       type={"number"}
                       step={"any"}
                       label={
-                        fieldRules.requiresAccountingQuantity
-                          ? "Accounting Quantity *"
-                          : "Accounting Quantity"
+                        fieldRules.requiresAllocationQuantity
+                          ? "Initial Allocation Qty *"
+                          : "Initial Allocation Qty"
                       }
                       placeholder={
-                        fieldRules.requiresAccountingQuantity
-                          ? `Required (${fieldRules.canonicalAccountingUnit})`
-                          : "Optional accounting quantity"
+                        fieldRules.requiresAllocationQuantity
+                          ? `Required (${fieldRules.canonicalAllocationUnit})`
+                          : "Optional allocation quantity"
                       }
-                      errors={errors?.accountingQuantity}
-                      required={fieldRules.requiresAccountingQuantity}
-                      value={accountingQuantity}
-                      setValue={setAccountingQuantity}
+                      errors={errors?.initialAllocationQuantity}
+                      required={fieldRules.requiresAllocationQuantity}
+                      disabled={hasDeductions}
+                      value={initialAllocationQuantity}
+                      setValue={setInitialAllocationQuantity}
                       onFocus={() => setErrors({})}
                     />
                   </div>
 
-                  <div className="col-md-6">
+                  {isEditing && (
+                    <div className="col-md-4">
+                      <TextInput
+                        id={"intakeRemainingAllocationQuantityId"}
+                        type={"number"}
+                        min={"0"}
+                        step={"any"}
+                        label={"Remaining Allocation Qty"}
+                        placeholder={"Remaining allocation qty"}
+                        errors={errors?.remainingAllocationQuantity}
+                        value={displayedRemainingAllocation}
+                        setValue={(val) => {
+                          setRemainingAllocationQuantity(val);
+                          setRemainingManuallyEdited(true);
+                        }}
+                        onFocus={() => setErrors({})}
+                      />
+                    </div>
+                  )}
+
+                  <div className={isEditing ? "col-md-4" : "col-md-6"}>
                     <label
-                      htmlFor="intakeAccountingUnitOfMeasureId"
+                      htmlFor="intakeAllocationUnitOfMeasureId"
                       className="form-label"
                     >
-                      Accounting Unit of Measure
+                      Allocation Unit of Measure
                     </label>
-                    {fieldRules.canonicalAccountingUnit ? (
+                    {fieldRules.canonicalAllocationUnit ? (
                       <input
-                        id="intakeAccountingUnitOfMeasureId"
+                        id="intakeAllocationUnitOfMeasureId"
                         type="text"
                         readOnly
                         disabled
                         className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
-                          errors?.accountingUnitOfMeasure ? "is-invalid" : ""
+                          errors?.allocationUnitOfMeasure ? "is-invalid" : ""
                         }`}
-                        value={accountingUnitOfMeasure}
+                        value={allocationUnitOfMeasure}
                       />
                     ) : (
                       <select
-                        id="intakeAccountingUnitOfMeasureId"
+                        id="intakeAllocationUnitOfMeasureId"
                         className={`form-select ${
-                          errors?.accountingUnitOfMeasure ? "is-invalid" : ""
+                          errors?.allocationUnitOfMeasure ? "is-invalid" : ""
                         }`}
-                        value={accountingUnitOfMeasure}
+                        value={allocationUnitOfMeasure}
+                        disabled={hasDeductions}
                         onChange={(e) => {
-                          setAccountingUnitOfMeasure(e.target.value);
+                          setAllocationUnitOfMeasure(e.target.value);
                           setErrors({});
                         }}
                       >
                         <option value="">None (optional)</option>
-                        {UNIT_OF_MEASURE_OPTIONS.map((opt) => (
+                        {effectiveUomOptions.map((opt) => (
                           <option key={opt.value} value={opt.value}>
                             {opt.label}
                           </option>
                         ))}
                       </select>
                     )}
-                    {errors?.accountingUnitOfMeasure && (
+                    {errors?.allocationUnitOfMeasure && (
                       <div className="invalid-feedback">
-                        {errors.accountingUnitOfMeasure}
+                        {errors.allocationUnitOfMeasure}
                       </div>
                     )}
                   </div>
                 </>
               )}
 
-              <div className="col-md-6">
+              <div className={isEditing ? "col-md-4" : "col-md-6"}>
                 <label
-                  htmlFor="intakeConsumableQuantityId"
+                  htmlFor="intakeInitialConsumableQuantityId"
                   className="form-label"
                 >
-                  Consumable Quantity (Calculated)
+                  Initial Consumable Qty (Calc)
                 </label>
                 <input
-                  id="intakeConsumableQuantityId"
+                  id="intakeInitialConsumableQuantityId"
                   type="number"
                   step="any"
                   className={`form-control ${
-                    errors?.consumableQuantity ? "is-invalid" : ""
+                    errors?.initialConsumableQuantity ? "is-invalid" : ""
                   }`}
                   placeholder={
-                    consumableQuantity
+                    initialConsumableQuantity
                       ? "Calculated quantity"
                       : needsUnitConversion
-                        ? "Select conversion and enter accounting quantity"
-                        : fieldRules.canonicalAccountingUnit
-                          ? "Enter accounting quantity"
+                        ? "Select conversion and enter allocation qty"
+                        : fieldRules.canonicalAllocationUnit
+                          ? "Enter initial allocation qty"
                           : "Enter received quantity in consumable units"
                   }
-                  value={consumableQuantity}
+                  value={initialConsumableQuantity}
                   readOnly
                   disabled
                 />
-                {errors?.consumableQuantity && (
+                {errors?.initialConsumableQuantity && (
                   <div className="invalid-feedback">
-                    {errors.consumableQuantity}
+                    {errors.initialConsumableQuantity}
                   </div>
                 )}
                 {needsUnitConversion && selectedConversion && (
                   <div className="form-text">
-                    Calculated from accounting quantity and the selected conversion.
+                    Calculated from initial allocation quantity and the selected
+                    conversion.
                   </div>
                 )}
               </div>
 
-              <div className="col-md-6">
+              {isEditing && (
+                <div className="col-md-4">
+                  <TextInput
+                    id={"intakeRemainingConsumableQuantityId"}
+                    type={"number"}
+                    min={"0"}
+                    step={"any"}
+                    label={"Remaining Consumable Qty"}
+                    placeholder={"Remaining consumable qty"}
+                    errors={errors?.remainingConsumableQuantity}
+                    value={displayedRemainingConsumable}
+                    setValue={(val) => {
+                      setRemainingConsumableQuantity(val);
+                      setRemainingManuallyEdited(true);
+                    }}
+                    onFocus={() => setErrors({})}
+                  />
+                </div>
+              )}
+
+              <div className={isEditing ? "col-md-4" : "col-md-6"}>
                 <label
                   htmlFor="intakeConsumableUnitOfMeasureId"
                   className="form-label"
@@ -950,22 +1233,47 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
               </div>
 
               {showLotField && (
-                <div className="col-md-6">
-                  <TextInput
-                    id={"intakeLotNumberId"}
-                    label={"Lot Number *"}
-                    placeholder={"Enter lot number"}
-                    errors={errors?.lotNumber}
-                    required={fieldRules.requiresLot}
-                    disabled={fieldRules.lotDisabled}
-                    value={lotNumber}
-                    setValue={setLotNumber}
-                    onFocus={() => setErrors({})}
-                  />
-                </div>
+                <>
+                  <div className="col-md-6">
+                    <TextInput
+                      id={"intakeLotNumberId"}
+                      label={
+                        fieldRules.requiresLot ? "Lot Number *" : "Lot Number"
+                      }
+                      placeholder={"Enter lot number"}
+                      errors={errors?.lotNumber}
+                      required={fieldRules.requiresLot}
+                      disabled={fieldRules.lotDisabled}
+                      value={lotNumber}
+                      setValue={(val) => {
+                        setLotNumber(val);
+                        if (!val.trim()) {
+                          setSectionNumber("");
+                        }
+                      }}
+                      onFocus={() => setErrors({})}
+                    />
+                  </div>
+
+                  <div className="col-md-6">
+                    <TextInput
+                      id={"intakeSectionNumberId"}
+                      type={"number"}
+                      min={"1"}
+                      step={"1"}
+                      label={"Section Number"}
+                      placeholder={"Optional section # (requires lot)"}
+                      errors={errors?.sectionNumber}
+                      disabled={fieldRules.lotDisabled || !lotNumber.trim()}
+                      value={sectionNumber}
+                      setValue={setSectionNumber}
+                      onFocus={() => setErrors({})}
+                    />
+                  </div>
+                </>
               )}
 
-              {showSerialField && data?.id && (
+              {showSerialField && isEditing && (
                 <div className="col-md-6">
                   <TextInput
                     id={"intakeSerialNumberId"}
@@ -980,7 +1288,7 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   />
                 </div>
               )}
-              {showSerialField && !data?.id && (
+              {showSerialField && !isEditing && (
                 <div className="col-md-6">
                   <label htmlFor="intakeSerialNumbersId" className="form-label">
                     Serial Numbers *
@@ -1000,8 +1308,9 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   />
                   {fieldRules.requiresSerial && (
                     <div className="form-text">
-                      Enter {consumableQuantity || "the calculated quantity"} serial
-                      number(s), one for each unit received.
+                      Enter{" "}
+                      {initialConsumableQuantity || "the calculated quantity"}{" "}
+                      serial number(s), one for each unit received.
                     </div>
                   )}
                   {errors?.serialNumbers && (
@@ -1038,6 +1347,51 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                   )}
                 </div>
               )}
+
+              <div className="col-md-6">
+                <label htmlFor="intakeSourceTypeId" className="form-label">
+                  Source Type
+                </label>
+                <select
+                  id="intakeSourceTypeId"
+                  className={`form-select ${errors?.sourceType ? "is-invalid" : ""}`}
+                  value={sourceType}
+                  onChange={(e) => {
+                    const nextType = e.target.value;
+                    setSourceType(nextType);
+                    if (!nextType) {
+                      setSourceId("");
+                    }
+                    setErrors({});
+                  }}
+                >
+                  <option value="">None (optional)</option>
+                  {INTAKE_SOURCE_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {errors?.sourceType && (
+                  <div className="invalid-feedback">{errors.sourceType}</div>
+                )}
+              </div>
+
+              <div className="col-md-6">
+                <TextInput
+                  id={"intakeSourceIdId"}
+                  type={"number"}
+                  min={"1"}
+                  step={"1"}
+                  label={"Source ID"}
+                  placeholder={"Optional source ID"}
+                  errors={errors?.sourceId}
+                  disabled={!sourceType}
+                  value={sourceId}
+                  setValue={setSourceId}
+                  onFocus={() => setErrors({})}
+                />
+              </div>
 
               <div className="col-md-12">
                 <TextInput

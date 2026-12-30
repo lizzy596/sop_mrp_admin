@@ -1,4 +1,5 @@
 import React from "react";
+import { INTAKE_SOURCE_TYPE_OPTIONS } from "./itemIntake.constants";
 
 const formatDateInput = (value) => {
   if (!value) {
@@ -7,7 +8,7 @@ const formatDateInput = (value) => {
   return String(value).slice(0, 10);
 };
 
-const formatCreatedAt = (value) => {
+const formatDateTime = (value) => {
   if (!value) {
     return "";
   }
@@ -17,26 +18,32 @@ const formatCreatedAt = (value) => {
 
 const hasValue = (value) => value !== undefined && value !== null;
 
+const getSourceTypeLabel = (value) =>
+  INTAKE_SOURCE_TYPE_OPTIONS.find((opt) => opt.value === value)?.label ??
+  value ??
+  "";
+
 const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
   const receivedQuantity = hasValue(data?.receivedQuantity)
     ? data.receivedQuantity
     : data?.quantity ?? "";
   const receivedUnitOfMeasure =
     data?.receivedUnitOfMeasure || data?.unitOfMeasure || "";
-  const consumableQuantity = hasValue(data?.consumableQuantity)
-    ? data.consumableQuantity
-    : hasValue(data?.listedQuantity)
-      ? data.listedQuantity
-      : data?.quantity ?? "";
+  const initialConsumableQuantity = hasValue(data?.initialConsumableQuantity)
+    ? data.initialConsumableQuantity
+    : data?.quantity ?? "";
+  const remainingConsumableQuantity = hasValue(data?.remainingConsumableQuantity)
+    ? data.remainingConsumableQuantity
+    : "";
   const consumableUnitOfMeasure =
-    data?.consumableUnitOfMeasure ||
-    data?.listedUnitOfMeasure ||
-    data?.unitOfMeasure ||
-    "";
-  const accountingQuantity = hasValue(data?.accountingQuantity)
-    ? data.accountingQuantity
+    data?.consumableUnitOfMeasure || data?.unitOfMeasure || "";
+  const initialAllocationQuantity = hasValue(data?.initialAllocationQuantity)
+    ? data.initialAllocationQuantity
     : "N/A";
-  const accountingUnitOfMeasure = data?.accountingUnitOfMeasure || "N/A";
+  const remainingAllocationQuantity = hasValue(data?.remainingAllocationQuantity)
+    ? data.remainingAllocationQuantity
+    : "N/A";
+  const allocationUnitOfMeasure = data?.allocationUnitOfMeasure || "N/A";
 
   return (
     <div
@@ -115,25 +122,44 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
-                <label htmlFor="intakeConsumableQuantity" className="form-label">
-                  Consumable Quantity
+              <div className="col-md-4">
+                <label
+                  htmlFor="intakeInitialConsumableQuantity"
+                  className="form-label"
+                >
+                  Initial Consumable Qty
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="intakeConsumableQuantity"
-                  value={consumableQuantity}
+                  id="intakeInitialConsumableQuantity"
+                  value={initialConsumableQuantity}
                   readOnly
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
+                <label
+                  htmlFor="intakeRemainingConsumableQuantity"
+                  className="form-label"
+                >
+                  Remaining Consumable Qty
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeRemainingConsumableQuantity"
+                  value={remainingConsumableQuantity}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
                 <label
                   htmlFor="intakeConsumableUnitOfMeasure"
                   className="form-label"
                 >
-                  Consumable Unit of Measure
+                  Consumable UOM
                 </label>
                 <input
                   type="text"
@@ -144,36 +170,55 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
-                <label htmlFor="intakeAccountingQuantity" className="form-label">
-                  Accounting Quantity
-                </label>
-                <input
-                  type="text"
-                  className="form-control"
-                  id="intakeAccountingQuantity"
-                  value={accountingQuantity}
-                  readOnly
-                  disabled
-                />
-              </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label
-                  htmlFor="intakeAccountingUnitOfMeasure"
+                  htmlFor="intakeInitialAllocationQuantity"
                   className="form-label"
                 >
-                  Accounting Unit of Measure
+                  Initial Allocation Qty
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="intakeAccountingUnitOfMeasure"
-                  value={accountingUnitOfMeasure}
+                  id="intakeInitialAllocationQuantity"
+                  value={initialAllocationQuantity}
                   readOnly
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
+                <label
+                  htmlFor="intakeRemainingAllocationQuantity"
+                  className="form-label"
+                >
+                  Remaining Allocation Qty
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeRemainingAllocationQuantity"
+                  value={remainingAllocationQuantity}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
+                <label
+                  htmlFor="intakeAllocationUnitOfMeasure"
+                  className="form-label"
+                >
+                  Allocation UOM
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeAllocationUnitOfMeasure"
+                  value={allocationUnitOfMeasure}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
                 <label htmlFor="intakeLotNumber" className="form-label">
                   Lot Number
                 </label>
@@ -186,7 +231,20 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
+                <label htmlFor="intakeSectionNumber" className="form-label">
+                  Section Number
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeSectionNumber"
+                  value={hasValue(data?.sectionNumber) ? data.sectionNumber : "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
                 <label htmlFor="intakeSerialNumber" className="form-label">
                   Serial Number
                 </label>
@@ -199,7 +257,7 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label htmlFor="intakeExpirationDate" className="form-label">
                   Expiration Date
                 </label>
@@ -208,6 +266,32 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   className="form-control"
                   id="intakeExpirationDate"
                   value={formatDateInput(data?.expirationDate) || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
+                <label htmlFor="intakeSourceType" className="form-label">
+                  Source Type
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeSourceType"
+                  value={getSourceTypeLabel(data?.sourceType) || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
+                <label htmlFor="intakeSourceId" className="form-label">
+                  Source ID
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeSourceId"
+                  value={hasValue(data?.sourceId) ? `#${data.sourceId}` : "N/A"}
                   readOnly
                   disabled
                 />
@@ -222,6 +306,23 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   id="intakeReceivedBy"
                   value={
                     hasValue(data?.receivedBy) ? `#${data.receivedBy}` : "N/A"
+                  }
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeUnitConversionId" className="form-label">
+                  Unit Conversion ID
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeUnitConversionId"
+                  value={
+                    hasValue(data?.unitConversionId)
+                      ? `#${data.unitConversionId}`
+                      : "N/A"
                   }
                   readOnly
                   disabled
@@ -253,7 +354,7 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-12">
+              <div className="col-md-6">
                 <label htmlFor="intakeCreatedAt" className="form-label">
                   Created At
                 </label>
@@ -261,7 +362,20 @@ const ItemIntakeModal = ({ isOpen, toggle, data, title = "Item Intake" }) => {
                   type="text"
                   className="form-control"
                   id="intakeCreatedAt"
-                  value={formatCreatedAt(data?.createdAt) || "N/A"}
+                  value={formatDateTime(data?.createdAt) || "N/A"}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="intakeUpdatedAt" className="form-label">
+                  Updated At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="intakeUpdatedAt"
+                  value={formatDateTime(data?.updatedAt) || "N/A"}
                   readOnly
                   disabled
                 />

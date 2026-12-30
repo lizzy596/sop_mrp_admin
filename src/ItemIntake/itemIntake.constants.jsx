@@ -21,7 +21,7 @@ export const UNIT_OF_MEASURE_OPTIONS = [
 
 export const DEFAULT_UNIT_OF_MEASURE = "EA";
 
-export const DEFAULT_UNIT_OF_ACCOUNTING = "EA";
+export const DEFAULT_UNIT_OF_ALLOCATION = "EA";
 
 export const INTAKE_STATUS_OPTIONS = [
   { value: "AVAILABLE", label: "Available" },
@@ -31,6 +31,14 @@ export const INTAKE_STATUS_OPTIONS = [
 ];
 
 export const DEFAULT_INTAKE_STATUS = "AVAILABLE";
+
+export const INTAKE_SOURCE_TYPE_OPTIONS = [
+  { value: "PURCHASE_ORDER", label: "Purchase Order" },
+  { value: "WORK_ORDER", label: "Work Order" },
+  { value: "MANUAL", label: "Manual" },
+  { value: "RETURN", label: "Return" },
+  { value: "ADJUSTMENT", label: "Adjustment" },
+];
 
 export const INTAKE_ROLES_CAN_EDIT = ["admin", "systemAdmin", "support"];
 export const INTAKE_ROLES_CAN_DELETE = ["admin", "systemAdmin"];

@@ -47,13 +47,13 @@ const ItemUnitConversionModal = ({ isOpen, toggle, data }) => (
               />
             </div>
             <div className="col-md-6">
-              <label htmlFor="conversionViewAccountingUom" className="form-label">
-                Accounting UOM
+              <label htmlFor="conversionViewAllocationUom" className="form-label">
+                Allocation UOM
               </label>
               <input
-                id="conversionViewAccountingUom"
+                id="conversionViewAllocationUom"
                 className="form-control"
-                value={data?.accountingUom ?? ""}
+                value={data?.allocationUom ?? ""}
                 readOnly
                 disabled
               />
