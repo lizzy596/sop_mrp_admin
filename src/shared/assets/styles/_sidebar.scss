@@ -16,7 +16,7 @@
   justify-content: center;
   width: 100%;
   max-width: 100%;
-  padding: 5px 16px;
+  padding: 4px 16px 0;
   box-sizing: border-box;
 }
 
@@ -53,4 +53,97 @@
 
 .menu-item-text {
   font-family: "Chakra Petch", sans-serif;
+}
+
+.sidebar-wrapper #menu {
+  gap: clamp(0.3rem, 0.18rem + 0.2vw, 0.55rem);
+}
+
+.nav-link.sidebar-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.45rem, 0.25rem + 0.25vw, 0.75rem);
+  width: 100%;
+  padding: clamp(0.35rem, 0.2rem + 0.2vw, 0.6rem) clamp(0.5rem, 0.3rem + 0.25vw, 0.85rem);
+  border-radius: 0.375rem;
+  font-size: clamp(0.875rem, 0.45rem + 0.6vw, 1.45rem);
+  color: $secondary;
+  text-align: left;
+  transition: background-color 0.18s ease, color 0.18s ease;
+
+  @media (min-width: 576px) {
+    justify-content: flex-start;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  &.is-active {
+    color: #ffffff;
+  }
+}
+
+.sidebar-menu-icon {
+  font-size: clamp(0.95rem, 0.5rem + 0.65vw, 1.55rem);
+  flex-shrink: 0;
+  transition: color 0.18s ease;
+}
+
+.sidebar-subitems {
+  padding-left: 0.5rem;
+  margin-top: clamp(0.2rem, 0.12rem + 0.12vw, 0.35rem);
+  margin-bottom: clamp(0.3rem, 0.18rem + 0.18vw, 0.5rem);
+  gap: clamp(0.2rem, 0.12rem + 0.12vw, 0.35rem);
+
+  @media (min-width: 576px) {
+    padding-left: clamp(1.25rem, 0.6rem + 1.1vw, 2.5rem);
+  }
+}
+
+.nav-link.sidebar-subitem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 0.22rem + 0.22vw, 0.65rem);
+  width: 100%;
+  padding: clamp(0.28rem, 0.16rem + 0.16vw, 0.5rem) clamp(0.5rem, 0.28rem + 0.25vw, 0.8rem);
+  border-radius: 0.375rem;
+  font-size: clamp(0.75rem, 0.38rem + 0.5vw, 1.2rem);
+  color: $primary;
+  background-color: transparent;
+  text-align: left;
+  transition: background-color 0.18s ease, color 0.18s ease;
+
+  @media (min-width: 576px) {
+    justify-content: flex-start;
+  }
+
+  .sidebar-subitem-icon {
+    font-size: clamp(0.78rem, 0.4rem + 0.52vw, 1.25rem);
+    color: $primary;
+    transition: color 0.18s ease;
+  }
+
+  &.is-active {
+    color: #ffffff;
+    background-color: rgba($primary, 0.14);
+
+    .sidebar-subitem-icon {
+      color: $primary;
+    }
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: #ffffff;
+    background-color: rgba($primary, 0.22);
+
+    .sidebar-subitem-icon {
+      color: $secondary;
+    }
+  }
 }

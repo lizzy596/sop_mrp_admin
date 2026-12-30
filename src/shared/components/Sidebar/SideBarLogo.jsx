@@ -6,8 +6,8 @@ const SideBarLogo = ({ link, children }) => {
   return (
     <div
       onClick={() => navigate(link)}
-      style={{ width: '100%', borderBottom: '0px solid #e8e7e7' }}
-      className="d-flex align-items-center mb-4 mb-md-5 me-md-auto mt-4 mt-md-5 text-white text-decoration-none justify-content-center"
+      style={{ width: '100%', borderBottom: '0px solid #e8e7e7', cursor: 'pointer' }}
+      className="d-flex align-items-center mb-2 me-md-auto mt-3 text-white text-decoration-none justify-content-center"
     >
       {children}
     </div>

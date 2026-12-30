@@ -49,7 +49,7 @@ const protectedRoutes = [
     element: ItemIntake,
   },
   {
-    path: '/inventory/unit-conversions',
+    path: '/system/unit-conversions',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
@@ -63,14 +63,14 @@ const protectedRoutes = [
     element: Allocations,
   },
    {
-    path: '/inventory/boms',
+    path: '/production/boms',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: Boms,
   },
      {
-    path: '/workorders',
+    path: 'production/workorders',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
@@ -78,7 +78,7 @@ const protectedRoutes = [
   },
 
        {
-    path: '/workorder-reservations',
+    path: 'production/workorder-reservations',
     exact: true,
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],

@@ -1,90 +1,129 @@
+import {
+  // faGlobe,
+  // faUser,
+  faBarcode,
+  faScrewdriver,
+  faTableList,
+  faRuler,
+  faFileInvoice,
+  faChartColumn,
+  faCircleExclamation,
+  faCircleCheck,
+  faTriangleExclamation,
+  faBomb,
+  faRulerCombined,
+  faIndustry,
+  faPersonDigging,
+  faRectangleList,
+  faGears,
+  faChartPie,
+} from '@fortawesome/free-solid-svg-icons';
+
 const sidebarMenuList = [
   // {
   //   label: "Main",
   //   path: "/dashboard",
-  //   icon: "broadcast",
-  //   isActiveIcon: "broadcast-pin",
+  //   icon: faGlobe,
   //   roles: ["systemAdmin", "admin"],
   // },
   // {
   //   label: "Users",
   //   path: "/users",
-  //   icon: "people",
+  //   icon: faUser,
   //   roles: ["systemAdmin", "admin"],
   // },
-    {
+  {
     label: "Inventory",
     path: "/inventory",
-    icon: "cart",
+    icon: faBarcode,
     roles: ["systemAdmin", "admin"],
     subItems: [
       {
         label: "Items",
         path: "/inventory/items",
-        icon: "bucket",
+        icon: faScrewdriver,
         roles: ["systemAdmin", "admin"],
       },
       {
         label: "Item Intake",
         path: "/inventory/item-intake",
-        icon: "file-earmark-ruled",
+        icon: faTableList,
         roles: ["systemAdmin", "admin"],
       },
+  
       {
-        label: "Conversions",
-        path: "/inventory/unit-conversions",
-        icon: "file-earmark-ruled",
-        roles: ["systemAdmin", "admin"],
-      },
-        {
         label: "Allocations",
         path: "/inventory/allocations",
-        icon: "file-x",
+        icon: faChartPie,
+        roles: ["systemAdmin", "admin"],
+      },
+
+    ],
+  },
+    {
+    label: "Production",
+    path: "/production",
+    icon: faIndustry,
+    roles: ["systemAdmin", "admin"],
+    subItems: [
+            {
+        label: "Boms",
+        path: "/production/boms",
+        icon: faBomb,
         roles: ["systemAdmin", "admin"],
       },
         {
-    label: "Boms",
-    path: "/inventory/boms",
-    icon: "file-post",
+    label: "WorkOrders",
+    path: "production/workorders",
+    icon: faPersonDigging,
     roles: ["systemAdmin", "admin"],
   },
+  {
+    label: "Reservations",
+    path: "production/workorder-reservations",
+    icon: faRectangleList,
+    roles: ["systemAdmin", "admin"],
+  },
+
+    ],
+  },
+      {
+    label: "System",
+    path: "/system",
+    icon: faGears,
+    roles: ["systemAdmin", "admin"],
+    subItems: [
+           {
+        label: "Conversions",
+        path: "/system/unit-conversions",
+        icon: faRuler,
+        roles: ["systemAdmin", "admin"],
+      }
+
+
     ],
   },
 
   {
-    label: "WorkOrders",
-    path: "/workorders",
-    icon: "file-earmark-bar-graph",
-    roles: ["systemAdmin", "admin"],
-  },
-    {
-    label: "Reservations",
-    path: "/workorder-reservations",
-    icon: "file-earmark-bar-graph",
-    roles: ["systemAdmin", "admin"],
-  },
-      {
     label: "Alerts",
     path: "/alerts",
-    icon: "exclamation-circle",
+    icon: faCircleExclamation,
     roles: ["systemAdmin", "admin"],
     subItems: [
       {
-    label: "Fulfillment",
-    path: "/alerts/fulfillment-issues",
-    icon: "check-circle",
-    roles: ["systemAdmin", "admin"],
-  },
-       {
-    label: "Low Stock",
-    path: "/alerts/lowstock-alert",
-    icon: "exclamation-diamond",
-    roles: ["systemAdmin", "admin"],
-  },
+        label: "Fulfillment",
+        path: "/alerts/fulfillment-issues",
+        icon: faCircleCheck,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Low Stock",
+        path: "/alerts/lowstock-alert",
+        icon: faTriangleExclamation,
+        roles: ["systemAdmin", "admin"],
+      },
     ],
   },
-
-
 ];
 
 export default sidebarMenuList;

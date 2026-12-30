@@ -1,31 +1,28 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import MenuIcon from './MenuIcon';
 
 const SubItem = ({ item }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const isActive = location.pathname === item.path;
-  const defaultIsActiveIcon = `${item?.icon}-fill`;
 
   return (
     <li className="w-100">
       <button
         type="button"
-        className={`nav-link px-0 ${
-          isActive ? 'text-white' : 'text-primary'
+        className={`nav-link sidebar-subitem w-100 ${
+          isActive ? 'is-active' : ''
         }`}
         onClick={() => navigate(item.path)}
       >
-        {isActive ? (
-          <i
-            className={`fs-4 text-primary bi-${
-              !item?.isActiveIcon ? defaultIsActiveIcon : item.isActiveIcon
-            }`}
-          />
-        ) : (
-          <i className={`fs-4 text-primary bi-${item.icon}`} />
-        )}
-        <span className="ms-2 d-none d-sm-inline menu-item-text">
+        <MenuIcon
+          icon={item.icon}
+          isActive={isActive}
+          isActiveIcon={item?.isActiveIcon}
+          className="sidebar-subitem-icon"
+        />
+        <span className="d-none d-sm-inline menu-item-text sidebar-subitem-text">
           {item.label}
         </span>
       </button>
