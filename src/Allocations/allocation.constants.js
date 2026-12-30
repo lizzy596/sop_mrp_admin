@@ -1,19 +1,20 @@
-// allocation.constants.js
-export const MOVEMENT_TYPES = [
-  { value: "ISSUE", label: "Issue" },
-  { value: "TRANSFER", label: "Transfer" },
-  { value: "RETURN", label: "Return" },
-  { value: "CONSUME", label: "Consume" },
-  { value: "SCRAP", label: "Scrap" },
+export const ALLOCATION_TYPE_OPTIONS = [
+  { value: "ISSUED", label: "Issued" },
+  { value: "CHECKED_OUT", label: "Checked Out" },
+  { value: "RETURNED", label: "Returned" },
+  { value: "CANCELLED", label: "Cancelled" },
 ];
 
-export const DEFAULT_MOVEMENT_TYPE = "ISSUE";
+export const ALLOCATION_CREATE_TYPE_OPTIONS = [
+  { value: "ISSUED", label: "Issued (Consumable)" },
+  { value: "CHECKED_OUT", label: "Checked Out (Reusable)" },
+];
+
+export const DEFAULT_ALLOCATION_TYPE = "ISSUED";
 
 export const ALLOCATION_STATUS_OPTIONS = [
   { value: "OPEN", label: "Open" },
-  { value: "CONSUMED", label: "Consumed" },
-  { value: "RETURNED", label: "Returned" },
-  { value: "SCRAPPED", label: "Scrapped" },
+  { value: "CLOSED", label: "Closed" },
 ];
 
 export const DEFAULT_ALLOCATION_STATUS = "OPEN";
@@ -41,7 +42,7 @@ export const ALLOCATION_UNIT_OF_MEASURE_OPTIONS = [
 
 export const DEFAULT_CONSUMABLE_UNIT_OF_MEASURE = "EA";
 
-export const DEFAULT_ACCOUNTING_UNIT_OF_MEASURE = null;
+export const DEFAULT_ALLOCATION_UNIT_OF_MEASURE = null;
 
 export const ALLOWED_ALLOCATION_ROLES = ["admin", "systemAdmin", "support"];
 

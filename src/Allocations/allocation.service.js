@@ -12,7 +12,10 @@ export function getAllAllocations(params = {}) {
   if (queryParams.size == null && limit != null) {
     queryParams.size = limit;
   }
-  const query = queryString.stringify(queryParams);
+  const query = queryString.stringify(queryParams, {
+    skipNull: true,
+    skipEmptyString: true,
+  });
   return authHttp.get(query ? `${BASE_URL}?${query}` : BASE_URL);
 }
 
@@ -26,11 +29,17 @@ export function getItemConsumptionVariance(itemId) {
 }
 
 export function returnAllocation(id, notes = null) {
-  return authHttp.post(`${BASE_URL}/${id}/return`, notes == null ? null : { notes });
+  return authHttp.post(
+    `${BASE_URL}/${id}/return`,
+    notes == null ? null : { notes }
+  );
 }
 
-export function scrapAllocation(id, notes = null) {
-  return authHttp.post(`${BASE_URL}/${id}/scrap`, notes == null ? null : { notes });
+export function cancelAllocation(id, notes = null) {
+  return authHttp.post(
+    `${BASE_URL}/${id}/cancel`,
+    notes == null ? null : { notes }
+  );
 }
 
 const allocationService = {
@@ -39,7 +48,7 @@ const allocationService = {
   getAllocation,
   getItemConsumptionVariance,
   returnAllocation,
-  scrapAllocation,
+  cancelAllocation,
 };
 
 export default allocationService;

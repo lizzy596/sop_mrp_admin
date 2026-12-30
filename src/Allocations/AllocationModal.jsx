@@ -10,8 +10,10 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
       className={`modal fade ${isOpen ? "show" : ""}`}
       tabIndex="-1"
       style={{ display: isOpen ? "block" : "none" }}
+      role="dialog"
+      aria-modal={isOpen}
     >
-      <div className="modal-dialog modal-lg">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">
@@ -27,7 +29,7 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
           </div>
           <div className="modal-body">
             <form className="row g-3">
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label htmlFor="inputItemNumber" className="form-label">
                   Item Number
                 </label>
@@ -40,7 +42,7 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label htmlFor="inputAllocationType" className="form-label">
                   Allocation Type
                 </label>
@@ -49,6 +51,19 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   className="form-control"
                   id="inputAllocationType"
                   value={data?.allocationType ?? ""}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
+                <label htmlFor="inputAllocationStatus" className="form-label">
+                  Status
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputAllocationStatus"
+                  value={data?.status ?? ""}
                   readOnly
                   disabled
                 />
@@ -158,32 +173,32 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="inputAccountingQuantity" className="form-label">
-                  Accounting Quantity
+                <label htmlFor="inputAllocationQuantity" className="form-label">
+                  Allocation Quantity
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputAccountingQuantity"
-                  value={data?.accountingQuantity ?? ""}
+                  id="inputAllocationQuantity"
+                  value={data?.allocationQuantity ?? ""}
                   readOnly
                   disabled
                 />
               </div>
               <div className="col-md-6">
-                <label htmlFor="inputAccountingUom" className="form-label">
-                  Accounting Unit of Measure
+                <label htmlFor="inputAllocationUom" className="form-label">
+                  Allocation Unit of Measure
                 </label>
                 <input
                   type="text"
                   className="form-control"
-                  id="inputAccountingUom"
-                  value={data?.accountingUnitOfMeasure ?? ""}
+                  id="inputAllocationUom"
+                  value={data?.allocationUnitOfMeasure ?? ""}
                   readOnly
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label htmlFor="inputIssuedAt" className="form-label">
                   Issued At
                 </label>
@@ -196,7 +211,7 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label htmlFor="inputCheckedOutAt" className="form-label">
                   Checked Out At
                 </label>
@@ -209,7 +224,7 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
                 <label htmlFor="inputReturnedAt" className="form-label">
                   Returned At
                 </label>
@@ -222,7 +237,33 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                   disabled
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-4">
+                <label htmlFor="inputCancelledAt" className="form-label">
+                  Cancelled At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputCancelledAt"
+                  value={formatDateTime(data?.cancelledAt)}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
+                <label htmlFor="inputClosedAt" className="form-label">
+                  Closed At
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="inputClosedAt"
+                  value={formatDateTime(data?.closedAt)}
+                  readOnly
+                  disabled
+                />
+              </div>
+              <div className="col-md-4">
                 <label htmlFor="inputUpdatedAt" className="form-label">
                   Updated At
                 </label>
@@ -239,8 +280,8 @@ const AllocationModal = ({ isOpen, toggle, data, title }) => {
                 <label htmlFor="inputNotes" className="form-label">
                   Notes
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows="2"
                   className="form-control"
                   id="inputNotes"
                   value={data?.notes || "No notes provided"}

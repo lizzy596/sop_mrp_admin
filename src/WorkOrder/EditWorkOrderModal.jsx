@@ -182,7 +182,7 @@ const formatAllocationOption = (allocation) => {
     allocation?.consumableQuantity ?? allocation?.allocationQuantity ?? null;
   const uom =
     allocation?.consumableUnitOfMeasure ??
-    allocation?.accountingUnitOfMeasure ??
+    allocation?.allocationUnitOfMeasure ??
     "";
   if (qty != null) {
     parts.push(`${qty}${uom ? ` ${uom}` : ""}`);

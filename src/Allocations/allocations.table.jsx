@@ -1,7 +1,19 @@
-import authService from '../Auth/auth.service';
+import authService from "../Auth/auth.service";
+
+const ALLOCATION_TYPE_BADGE = {
+  ISSUED: "bg-primary",
+  CHECKED_OUT: "bg-info text-dark",
+  RETURNED: "bg-success",
+  CANCELLED: "bg-danger",
+};
+
+const ALLOCATION_STATUS_BADGE = {
+  OPEN: "bg-warning text-dark",
+  CLOSED: "bg-secondary",
+};
 
 const formatDateTime = (value) => {
-  if (!value) return '-';
+  if (!value) return "-";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 };
@@ -9,173 +21,182 @@ const formatDateTime = (value) => {
 const allocationColumns = (
   setView,
   returnAllocationById,
-  scrapAllocationById
+  cancelAllocationById,
+  isTransitioning = false
 ) => {
   const role = authService.userValue?.role;
   const canTransition =
-    role === 'systemAdmin' || role === 'admin' || role === 'support';
+    role === "systemAdmin" || role === "admin" || role === "support";
 
   return [
-    // {
-    //   name: 'ID',
-    //   field: 'id',
-    //   width: '80px',
-    //   selector: (row) => <span className="name-text">{row?.id}</span>,
-    //   sortable: true,
-    // },
     {
-      name: 'Item Number',
-      field: 'itemNumber',
-      width: '160px',
-      selector: (row) => <span className="name-text">{row?.itemNumber ?? '-'}</span>,
-      sortable: false,
+      name: "Item Number",
+      field: "item_id",
+      width: "160px",
+      selector: (row) => (
+        <span className="name-text">{row?.itemNumber ?? "-"}</span>
+      ),
+      sortable: true,
     },
     {
-      name: 'Assigned To',
-      field: 'assignedToEmail',
-      minWidth: '180px',
+      name: "Assigned To",
+      field: "assigned_to_user_id",
+      minWidth: "180px",
       selector: (row) => (
         <span className="name-text">
-          {row?.assignedToEmail || row?.assignedToUserId || '-'}
+          {row?.assignedToEmail || row?.assignedToUserId || "-"}
         </span>
       ),
       sortable: true,
     },
     {
-      name: 'Allocation Type',
-      field: 'allocationType',
-      width: '130px',
-      selector: (row) => <span className="name-text">{row?.allocationType || '-'}</span>,
-      sortable: true,
-    },
-    {
-      name: 'Checked Out At',
-      field: 'checkedOutAt',
-      minWidth: '170px',
-      selector: (row) => formatDateTime(row?.checkedOutAt),
-      sortable: true,
-    },
-    {
-      name: 'Returned At',
-      field: 'returnedAt',
-      minWidth: '170px',
-      selector: (row) => formatDateTime(row?.returnedAt),
-      sortable: true,
-    },
-    // {
-    //   name: 'Consumable Qty',
-    //   field: 'consumableQuantity',
-    //   width: '135px',
-    //   selector: (row) => (
-    //     <span className="name-text">{row?.consumableQuantity ?? 0}</span>
-    //   ),
-    //   sortable: true,
-    // },
-    // {
-    //   name: 'Consumable UOM',
-    //   field: 'consumableUnitOfMeasure',
-    //   width: '140px',
-    //   selector: (row) => (
-    //     <span className="name-text">{row?.consumableUnitOfMeasure || '-'}</span>
-    //   ),
-    //   sortable: true,
-    // },
-    {
-      name: 'Accounting Qty',
-      field: 'accountingQuantity',
-      width: '135px',
+      name: "Allocation Type",
+      field: "allocation_type",
+      width: "140px",
       selector: (row) => {
-        const qty = row?.accountingQuantity;
-        const uom = row?.accountingUnitOfMeasure;
-
+        const type = row?.allocationType;
+        if (!type) return "-";
+        const badgeClass = ALLOCATION_TYPE_BADGE[type] || "bg-secondary";
+        return <span className={`badge ${badgeClass}`}>{type}</span>;
+      },
+      sortable: true,
+    },
+    {
+      name: "Status",
+      field: "status",
+      width: "100px",
+      selector: (row) => {
+        const status = row?.status;
+        if (!status) return "-";
+        const badgeClass = ALLOCATION_STATUS_BADGE[status] || "bg-secondary";
+        return <span className={`badge ${badgeClass}`}>{status}</span>;
+      },
+      sortable: true,
+    },
+    {
+      name: "Consumable Qty",
+      field: "consumable_quantity",
+      width: "145px",
+      selector: (row) => {
+        const qty = row?.consumableQuantity;
+        const uom = row?.consumableUnitOfMeasure;
         return (
           <span className="name-text">
-            {qty != null ? (uom ? `${qty}/${uom}` : qty) : '-'}
+            {qty != null ? (uom ? `${qty}/${uom}` : qty) : "-"}
           </span>
         );
       },
       sortable: true,
     },
     {
-      name: 'Lot Number',
-      field: 'lotNumbers',
-      minWidth: '150px',
-      selector: (row) => row?.lotNumbers?.join(', ') || '-',
+      name: "Allocation Qty",
+      field: "allocation_quantity",
+      width: "145px",
+      selector: (row) => {
+        const qty = row?.allocationQuantity;
+        const uom = row?.allocationUnitOfMeasure;
+        return (
+          <span className="name-text">
+            {qty != null ? (uom ? `${qty}/${uom}` : qty) : "-"}
+          </span>
+        );
+      },
+      sortable: true,
+    },
+    {
+      name: "Lot Number",
+      field: "lotNumbers",
+      minWidth: "145px",
+      selector: (row) => row?.lotNumbers?.join(", ") || "-",
       sortable: false,
     },
     {
-      name: 'Serial Number',
-      field: 'serialNumbers',
-      minWidth: '150px',
-      selector: (row) => row?.serialNumbers?.join(', ') || '-',
+      name: "Serial Number",
+      field: "serialNumbers",
+      minWidth: "145px",
+      selector: (row) => row?.serialNumbers?.join(", ") || "-",
       sortable: false,
     },
-    // {
-    //   name: 'Work Order',
-    //   field: 'workOrderId',
-    //   width: '115px',
-    //   selector: (row) => <span className="name-text">{row?.workOrderId ?? '-'}</span>,
-    //   sortable: true,
-    // },
     {
-      name: 'Issued By',
-      field: 'issuedByEmail',
-      minWidth: '170px',
+      name: "Issued At",
+      field: "issued_at",
+      minWidth: "170px",
+      selector: (row) => formatDateTime(row?.issuedAt),
+      sortable: true,
+    },
+    {
+      name: "Closed At",
+      field: "closed_at",
+      minWidth: "170px",
+      selector: (row) => formatDateTime(row?.closedAt),
+      sortable: true,
+    },
+    {
+      name: "Issued By",
+      field: "issued_by_user_id",
+      minWidth: "170px",
       selector: (row) => (
         <span className="name-text">
-          {row?.issuedByEmail || row?.issuedByUserId || '-'}
+          {row?.issuedByEmail || row?.issuedByUserId || "-"}
         </span>
       ),
       sortable: true,
     },
-    // {
-    //   name: 'Notes',
-    //   field: 'notes',
-    //   maxWidth: '280px',
-    //   selector: (row) => row?.notes || '-',
-    //   sortable: true,
-    // },
     {
-      name: 'Actions',
-      field: 'id',
-      minWidth: '150px',
-      width: '150px',
-      selector: (row) => (
-        <div className="btn-group btn-group-sm flex-nowrap" role="group" aria-label="Action Buttons">
-          {/* View Button */}
-          <button
-            type="button"
-            className="btn btn-outline-primary"
-            onClick={() => setView(row)}
+      name: "Actions",
+      field: "id",
+      minWidth: "150px",
+      width: "150px",
+      selector: (row) => {
+        const isOpenCheckedOut =
+          row?.allocationType === "CHECKED_OUT" && row?.status === "OPEN";
+        const canCancel =
+          row?.allocationType === "ISSUED" || isOpenCheckedOut;
+
+        return (
+          <div
+            className="btn-group btn-group-sm flex-nowrap"
+            role="group"
+            aria-label="Allocation actions"
           >
-            <i className="bi bi-eye"></i>
-          </button>
-
-          {canTransition && row?.allocationType === 'CHECKED_OUT' && (
             <button
               type="button"
-              className="btn btn-outline-success"
-              aria-label="Return allocation"
-              title="Return allocation"
-              onClick={() => returnAllocationById(row.id)}
+              className="btn btn-outline-primary"
+              aria-label={`View allocation ${row?.id}`}
+              title="View allocation"
+              onClick={() => setView(row)}
             >
-              <i className="bi bi-arrow-return-left"></i>
+              <i className="bi bi-eye"></i>
             </button>
-          )}
 
-          {canTransition && row?.allocationType === 'CHECKED_OUT' && (
-            <button
-              type="button"
-              className="btn btn-outline-danger"
-              aria-label="Scrap allocation"
-              title="Scrap allocation"
-              onClick={() => scrapAllocationById(row.id)}
-            >
-              <i className="bi bi-trash"></i>
-            </button>
-          )}
-        </div>
-      ),
+            {canTransition && isOpenCheckedOut && (
+              <button
+                type="button"
+                className="btn btn-outline-success"
+                aria-label={`Return allocation ${row?.id}`}
+                title="Return allocation"
+                disabled={isTransitioning}
+                onClick={() => returnAllocationById(row.id)}
+              >
+                <i className="bi bi-arrow-return-left"></i>
+              </button>
+            )}
+
+            {canTransition && canCancel && (
+              <button
+                type="button"
+                className="btn btn-outline-danger"
+                aria-label={`Cancel allocation ${row?.id}`}
+                title="Cancel allocation"
+                disabled={isTransitioning}
+                onClick={() => cancelAllocationById(row.id)}
+              >
+                <i className="bi bi-x-circle"></i>
+              </button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 };

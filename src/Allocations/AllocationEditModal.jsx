@@ -1,19 +1,16 @@
-import React, { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { TextInput } from "../shared/components/InputComponents";
 import authService from "../Auth/auth.service";
 import allocationService from "./allocation.service";
 import itemService from "../Item/item.service";
 import itemIntakeService from "../ItemIntake/itemIntake.service";
+import uomService from "../UOM/uom.service";
 import userService from "../User/user.service";
 import {
-  UNIT_OF_MEASURE_OPTIONS,
-  DEFAULT_UNIT_OF_MEASURE,
-} from "../Item/item.constants";
-
-const ALLOCATION_TYPE_OPTIONS = [
-  { value: "ISSUED", label: "Issue" },
-  { value: "CHECKED_OUT", label: "Checked out" },
-];
+  ALLOCATION_CREATE_TYPE_OPTIONS,
+  ALLOCATION_UNIT_OF_MEASURE_OPTIONS,
+  DEFAULT_CONSUMABLE_UNIT_OF_MEASURE,
+} from "./allocation.constants";
 
 const extractList = (response) => {
   const payload = response?.data ?? response;
@@ -25,12 +22,23 @@ const extractList = (response) => {
   return [];
 };
 
-const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
+const getAllocationTypeForItem = (item) => {
+  if (!item) return "ISSUED";
+  return String(item?.consumptionMode ?? "").toUpperCase() === "REUSABLE"
+    ? "CHECKED_OUT"
+    : "ISSUED";
+};
+
+const AllocationEditModalContent = ({ toggle, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
   const [items, setItems] = useState([]);
   const [users, setUsers] = useState([]);
+  const [uomOptions, setUomOptions] = useState(
+    ALLOCATION_UNIT_OF_MEASURE_OPTIONS
+  );
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [availableIntakes, setAvailableIntakes] = useState([]);
   const [isLoadingIntakes, setIsLoadingIntakes] = useState(false);
   const [itemLoadError, setItemLoadError] = useState("");
@@ -39,14 +47,16 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
   const [itemId, setItemId] = useState("");
   const [workOrderId, setWorkOrderId] = useState("");
   const [assignedToEmail, setAssignedToEmail] = useState("");
-  const [issuedByEmail, setIssuedByEmail] = useState("");
+  const [issuedByEmail, setIssuedByEmail] = useState(
+    () => authService.userValue?.email || ""
+  );
   const [allocationType, setAllocationType] = useState("ISSUED");
   const [consumableQuantity, setConsumableQuantity] = useState("");
   const [consumableUnitOfMeasure, setConsumableUnitOfMeasure] = useState(
-    DEFAULT_UNIT_OF_MEASURE
+    DEFAULT_CONSUMABLE_UNIT_OF_MEASURE
   );
-  const [accountingQuantity, setAccountingQuantity] = useState("");
-  const [accountingUnitOfMeasure, setAccountingUnitOfMeasure] = useState("");
+  const [allocationQuantity, setAllocationQuantity] = useState("");
+  const [allocationUnitOfMeasure, setAllocationUnitOfMeasure] = useState("");
   const [lotNumbers, setLotNumbers] = useState([]);
   const [serialNumbers, setSerialNumbers] = useState([]);
   const [notes, setNotes] = useState("");
@@ -56,32 +66,38 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
     [items, itemId]
   );
 
-  const itemAccountingUnit = useMemo(
-    () => (selectedItem ? selectedItem?.unitOfAccounting || "" : ""),
+  const itemAllocationUnit = useMemo(
+    () => (selectedItem ? selectedItem?.unitOfAllocation || "" : ""),
     [selectedItem]
   );
-  const itemNeedsAccounting = Boolean(
-    itemAccountingUnit &&
-      itemAccountingUnit !== selectedItem?.unitOfMeasure
+  const itemNeedsAllocationUnit = Boolean(
+    itemAllocationUnit && itemAllocationUnit !== selectedItem?.unitOfMeasure
   );
   const isLotTracked = selectedItem?.trackedBy === "LOT";
   const isSerialTracked = selectedItem?.trackedBy === "SERIAL";
+  const expectedAllocationType = selectedItem
+    ? getAllocationTypeForItem(selectedItem)
+    : null;
+
   const availableLotNumbers = useMemo(
-    () =>
-      [...new Set(availableIntakes.map((intake) => intake?.lotNumber).filter(Boolean))],
+    () => [
+      ...new Set(
+        availableIntakes.map((intake) => intake?.lotNumber).filter(Boolean)
+      ),
+    ],
     [availableIntakes]
   );
   const availableSerialNumbers = useMemo(
-    () =>
-      [...new Set(availableIntakes.map((intake) => intake?.serialNumber).filter(Boolean))],
+    () => [
+      ...new Set(
+        availableIntakes.map((intake) => intake?.serialNumber).filter(Boolean)
+      ),
+    ],
     [availableIntakes]
   );
 
   const allocatableItems = useMemo(
-    () =>
-      items.filter(
-        (item) => Number(item?.quantity) > 0
-      ),
+    () => items.filter((item) => Number(item?.quantity) > 0),
     [items]
   );
 
@@ -93,109 +109,85 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
     [users]
   );
 
-  const resetForm = useCallback(() => {
-    setItemId("");
-    setWorkOrderId("");
-    setAssignedToEmail("");
-    setIssuedByEmail(authService.userValue?.email || "");
-    setAllocationType("ISSUED");
-    setConsumableQuantity("");
-    setConsumableUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
-    setAccountingQuantity("");
-    setAccountingUnitOfMeasure("");
-    setLotNumbers([]);
-    setSerialNumbers([]);
-    setNotes("");
-    setErrors({});
-    setAvailableIntakes([]);
-    setIntakeLoadError("");
-  }, []);
+  const effectiveUomOptions = useMemo(() => {
+    const map = new Map(uomOptions.map((opt) => [opt.value, opt]));
+    for (const candidate of [consumableUnitOfMeasure, allocationUnitOfMeasure]) {
+      const code = String(candidate ?? "").trim().toUpperCase();
+      if (code && !map.has(code)) {
+        map.set(code, { value: code, label: code });
+      }
+    }
+    return Array.from(map.values());
+  }, [uomOptions, consumableUnitOfMeasure, allocationUnitOfMeasure]);
 
   useEffect(() => {
-    if (!isOpen) return;
-
     let active = true;
-    const loadItems = async () => {
+    const loadReferenceData = async () => {
       setIsLoadingItems(true);
+      setIsLoadingUsers(true);
       setItemLoadError("");
+      setUserLoadError("");
       try {
-        const res = await itemService.getAllItems({ page: 1, limit: 1000 });
-        if (res?.isError) {
-          throw new Error(res?.data?.message || "Failed to load items.");
+        const [itemsRes, usersRes, uomsRes] = await Promise.all([
+          itemService.getAllItems({ page: 1, limit: 1000 }),
+          userService.getAllUsers({ page: 1, limit: 1000 }),
+          uomService.getAllUoms(),
+        ]);
+        if (!active) return;
+
+        if (itemsRes?.isError) {
+          setItems([]);
+          setItemLoadError(
+            itemsRes?.data?.message || "Failed to load items."
+          );
+        } else {
+          setItems(extractList(itemsRes));
         }
-        if (active) {
-          setItems(extractList(res));
+
+        if (usersRes?.isError) {
+          setUsers([]);
+          setUserLoadError(
+            usersRes?.data?.message || "Failed to load users."
+          );
+        } else {
+          setUsers(extractList(usersRes));
+        }
+
+        if (uomsRes && !uomsRes.isError) {
+          const mappedUoms = extractList(uomsRes)
+            .filter((uom) => uom?.code)
+            .map((uom) => {
+              const code = String(uom.code).trim().toUpperCase();
+              return {
+                value: code,
+                label: uom?.name ? `${uom.name} (${code})` : code,
+              };
+            });
+          if (mappedUoms.length > 0) {
+            setUomOptions(mappedUoms);
+          }
         }
       } catch (error) {
-        console.error("Failed to load items:", error);
+        console.error("Failed to load allocation modal data:", error);
         if (active) {
-          setItems([]);
           setItemLoadError(error?.message || "Failed to load items.");
         }
       } finally {
-        if (active) setIsLoadingItems(false);
-      }
-    };
-
-    loadItems();
-    return () => {
-      active = false;
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    let active = true;
-    const loadUsers = async () => {
-      setIsLoadingUsers(true);
-      setUserLoadError("");
-      try {
-        const res = await userService.getAllUsers({ page: 1, limit: 1000 });
-        if (res?.isError) {
-          throw new Error(res?.data?.message || "Failed to load users.");
-        }
-        if (active) setUsers(extractList(res));
-      } catch (error) {
-        console.error("Failed to load users for allocations:", error);
         if (active) {
-          setUsers([]);
-          setUserLoadError(error?.message || "Failed to load users.");
+          setIsLoadingItems(false);
+          setIsLoadingUsers(false);
         }
-      } finally {
-        if (active) setIsLoadingUsers(false);
       }
     };
-    loadUsers();
+
+    loadReferenceData();
     return () => {
       active = false;
     };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (isOpen) {
-      resetForm();
-    }
-  }, [isOpen, resetForm]);
-
-  useEffect(() => {
-    if (!selectedItem) return;
-
-    if (selectedItem?.unitOfMeasure) {
-      setConsumableUnitOfMeasure(selectedItem.unitOfMeasure);
-    }
-
-    setAccountingUnitOfMeasure(itemNeedsAccounting ? itemAccountingUnit : "");
-    if (!itemNeedsAccounting) {
-      setAccountingQuantity("");
-    }
-  }, [selectedItem, itemAccountingUnit, itemNeedsAccounting]);
+  }, []);
 
   useEffect(() => {
     if (!selectedItem || (!isLotTracked && !isSerialTracked)) {
-      setAvailableIntakes([]);
-      setIntakeLoadError("");
-      setIsLoadingIntakes(false);
       return undefined;
     }
 
@@ -203,9 +195,6 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
     const loadAvailableIntakes = async () => {
       setIsLoadingIntakes(true);
       setIntakeLoadError("");
-      setAvailableIntakes([]);
-      setLotNumbers([]);
-      setSerialNumbers([]);
       try {
         const response = await itemIntakeService.getItemIntakes(
           selectedItem.itemNumber,
@@ -222,6 +211,7 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
       } catch (error) {
         console.error("Failed to load available item intakes:", error);
         if (active) {
+          setAvailableIntakes([]);
           setIntakeLoadError(
             error?.response?.data?.message ||
               error?.message ||
@@ -239,61 +229,95 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
     };
   }, [selectedItem, isLotTracked, isSerialTracked]);
 
-  const closeModal = useCallback(() => {
-    toggle();
-    resetForm();
-  }, [toggle, resetForm]);
+  const handleItemChange = (nextItemId) => {
+    const nextItem = items.find((item) => String(item.id) === nextItemId);
+    setItemId(nextItemId);
+    setAvailableIntakes([]);
+    setIntakeLoadError("");
+    setLotNumbers([]);
+    setSerialNumbers([]);
+    setAllocationQuantity("");
+    setConsumableQuantity("");
+    setAllocationType(getAllocationTypeForItem(nextItem));
+    setAllocationUnitOfMeasure(
+      nextItem?.unitOfAllocation &&
+        nextItem.unitOfAllocation !== nextItem.unitOfMeasure
+        ? nextItem.unitOfAllocation
+        : ""
+    );
+    if (nextItem?.unitOfMeasure) {
+      setConsumableUnitOfMeasure(nextItem.unitOfMeasure);
+    }
+    setErrors({});
+  };
 
   const handleSaveAllocation = useCallback(async () => {
     const nextErrors = {};
     const parsedItemId = Number(itemId);
-    if (!String(itemId).trim() || Number.isNaN(parsedItemId) || parsedItemId <= 0) {
-      nextErrors.itemId = "Item ID is required";
-    } else if (!allocatableItems.some((item) => String(item.id) === String(itemId))) {
+    if (
+      !String(itemId).trim() ||
+      Number.isNaN(parsedItemId) ||
+      parsedItemId <= 0
+    ) {
+      nextErrors.itemId = "Item is required";
+    } else if (
+      !allocatableItems.some((item) => String(item.id) === String(itemId))
+    ) {
       nextErrors.itemId = "Select an item with available stock.";
     }
     if (!userEmails.some((user) => user.email === assignedToEmail)) {
       nextErrors.assignedToEmail = "Assigned user email is required";
     }
 
+    if (expectedAllocationType && allocationType !== expectedAllocationType) {
+      nextErrors.allocationType =
+        expectedAllocationType === "CHECKED_OUT"
+          ? "Reusable items must use CHECKED_OUT."
+          : "Consumable items must use ISSUED.";
+    }
+
     let parsedConsumableQty = null;
-    if (!itemNeedsAccounting) {
+    if (!itemNeedsAllocationUnit) {
       parsedConsumableQty = Number(consumableQuantity);
       if (
         !String(consumableQuantity).trim() ||
         Number.isNaN(parsedConsumableQty) ||
         parsedConsumableQty <= 0
       ) {
-        nextErrors.consumableQuantity = "Consumable quantity must be greater than 0";
+        nextErrors.consumableQuantity =
+          "Consumable quantity must be greater than 0";
       }
     }
 
-    const effectiveAccountingUom = itemAccountingUnit || accountingUnitOfMeasure.trim();
-    let parsedAccountingQty = null;
-    if (itemNeedsAccounting) {
-      parsedAccountingQty = Number(accountingQuantity);
+    const effectiveAllocationUom =
+      itemAllocationUnit || allocationUnitOfMeasure.trim();
+    let parsedAllocationQty = null;
+    if (itemNeedsAllocationUnit) {
+      parsedAllocationQty = Number(allocationQuantity);
       if (
-        !String(accountingQuantity).trim() ||
-        Number.isNaN(parsedAccountingQty) ||
-        parsedAccountingQty <= 0
+        !String(allocationQuantity).trim() ||
+        Number.isNaN(parsedAllocationQty) ||
+        parsedAllocationQty <= 0
       ) {
-        nextErrors.accountingQuantity =
-          `Accounting quantity (${itemAccountingUnit}) is required for this item`;
+        nextErrors.allocationQuantity = `Allocation quantity (${itemAllocationUnit}) is required for this item`;
       }
     }
 
     if (isLoadingIntakes && (isLotTracked || isSerialTracked)) {
-      nextErrors.trackingNumbers = "Wait for available tracking numbers to load.";
+      nextErrors.trackingNumbers =
+        "Wait for available tracking numbers to load.";
     } else if (intakeLoadError && (isLotTracked || isSerialTracked)) {
-      nextErrors.trackingNumbers = "Available tracking numbers could not be loaded.";
+      nextErrors.trackingNumbers =
+        "Available tracking numbers could not be loaded.";
     } else if (isLotTracked && lotNumbers.length === 0) {
       nextErrors.lotNumbers = "Select at least one lot number.";
     } else if (isSerialTracked && serialNumbers.length === 0) {
-      nextErrors.serialNumbers = "Select a serial number for each allocated unit.";
+      nextErrors.serialNumbers =
+        "Select a serial number for each allocated unit.";
     }
     if (
       isSerialTracked &&
-      !itemNeedsAccounting &&
+      !itemNeedsAllocationUnit &&
       parsedConsumableQty != null &&
       (!Number.isInteger(parsedConsumableQty) ||
         serialNumbers.length !== parsedConsumableQty)
@@ -306,7 +330,9 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
       return setErrors(nextErrors);
     }
 
-    const parsedWorkOrderId = String(workOrderId).trim() ? Number(workOrderId) : null;
+    const parsedWorkOrderId = String(workOrderId).trim()
+      ? Number(workOrderId)
+      : null;
     const trimmedNotes = notes.trim() || null;
 
     const payload = {
@@ -315,15 +341,20 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
       assignedToEmail: assignedToEmail.trim() || null,
       issuedByEmail: issuedByEmail.trim() || null,
       allocationType,
-      consumableQuantity: itemNeedsAccounting ? null : parsedConsumableQty,
-      consumableUnitOfMeasure: itemNeedsAccounting ? null : consumableUnitOfMeasure,
-      accountingQuantity: itemNeedsAccounting ? parsedAccountingQty : null,
-      accountingUnitOfMeasure: itemNeedsAccounting ? effectiveAccountingUom : null,
+      consumableQuantity: itemNeedsAllocationUnit ? null : parsedConsumableQty,
+      consumableUnitOfMeasure: itemNeedsAllocationUnit
+        ? null
+        : consumableUnitOfMeasure,
+      allocationQuantity: itemNeedsAllocationUnit ? parsedAllocationQty : null,
+      allocationUnitOfMeasure: itemNeedsAllocationUnit
+        ? effectiveAllocationUom
+        : null,
       lotNumbers,
       serialNumbers,
       notes: trimmedNotes,
     };
 
+    setIsSaving(true);
     try {
       const res = await allocationService.createAllocation(payload);
 
@@ -333,10 +364,12 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
         });
       }
 
-      handleSubmit();
-      closeModal();
+      await handleSubmit?.();
+      toggle();
     } catch (error) {
       setErrors({ form: error?.message || "An unexpected error occurred" });
+    } finally {
+      setIsSaving(false);
     }
   }, [
     itemId,
@@ -344,12 +377,13 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
     assignedToEmail,
     issuedByEmail,
     allocationType,
+    expectedAllocationType,
     consumableQuantity,
     consumableUnitOfMeasure,
-    accountingQuantity,
-    accountingUnitOfMeasure,
-    itemAccountingUnit,
-    itemNeedsAccounting,
+    allocationQuantity,
+    allocationUnitOfMeasure,
+    itemAllocationUnit,
+    itemNeedsAllocationUnit,
     allocatableItems,
     userEmails,
     isLoadingIntakes,
@@ -360,27 +394,28 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
     serialNumbers,
     notes,
     handleSubmit,
-    closeModal,
+    toggle,
   ]);
 
   return (
     <div
-      className={`modal fade ${isOpen ? "show" : ""}`}
+      className="modal fade show"
       tabIndex="-1"
-      style={{ display: isOpen ? "block" : "none" }}
+      style={{ display: "block" }}
+      role="dialog"
+      aria-modal="true"
     >
-      <div className="modal-dialog modal-lg">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div className="modal-content">
           <div className="modal-header">
-            <h5 className="modal-title">
-              {title}
-            </h5>
+            <h5 className="modal-title">{title}</h5>
             <button
               type="button"
               className="btn-close"
               data-bs-dismiss="modal"
               aria-label="Close"
-              onClick={closeModal}
+              onClick={toggle}
+              disabled={isSaving}
             />
           </div>
 
@@ -415,27 +450,9 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                   id="allocationItemId"
                   className={`form-select ${errors?.itemId ? "is-invalid" : ""}`}
                   value={itemId}
-                  disabled={isLoadingItems}
+                  disabled={isLoadingItems || isSaving}
                   required
-                  onChange={(event) => {
-                    const nextItemId = event.target.value;
-                    const nextItem = items.find(
-                      (item) => String(item.id) === nextItemId
-                    );
-                    setItemId(nextItemId);
-                    setAccountingUnitOfMeasure(
-                      nextItem?.unitOfAccounting &&
-                        nextItem.unitOfAccounting !== nextItem.unitOfMeasure
-                        ? nextItem.unitOfAccounting
-                        : ""
-                    );
-                    setAccountingQuantity("");
-                    setConsumableQuantity("");
-                    if (nextItem?.unitOfMeasure) {
-                      setConsumableUnitOfMeasure(nextItem.unitOfMeasure);
-                    }
-                    setErrors({});
-                  }}
+                  onChange={(event) => handleItemChange(event.target.value)}
                 >
                   <option value="">
                     {isLoadingItems ? "Loading items..." : "Select an item"}
@@ -443,10 +460,13 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                   {allocatableItems.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.itemNumber} -{" "}
-                      {item.unitOfAccounting &&
-                      item.unitOfAccounting !== item.unitOfMeasure
-                        ? `${item.accountingQuantity ?? 0} ${item.unitOfAccounting}`
+                      {item.unitOfAllocation &&
+                      item.unitOfAllocation !== item.unitOfMeasure
+                        ? `${item.allocationQuantity ?? 0} ${item.unitOfAllocation}`
                         : `${item.quantity} ${item.unitOfMeasure}`}
+                      {item.consumptionMode
+                        ? ` (${item.consumptionMode})`
+                        : ""}
                       {item.description ? ` - ${item.description}` : ""}
                     </option>
                   ))}
@@ -462,7 +482,10 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
               </div>
 
               <div className="col-md-6">
-                <label htmlFor="allocationAssignedEmailId" className="form-label">
+                <label
+                  htmlFor="allocationAssignedEmailId"
+                  className="form-label"
+                >
                   Assigned To Email <span className="text-danger">*</span>
                 </label>
                 <select
@@ -472,7 +495,7 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                   }`}
                   required
                   value={assignedToEmail}
-                  disabled={isLoadingUsers}
+                  disabled={isLoadingUsers || isSaving}
                   onChange={(event) => {
                     setAssignedToEmail(event.target.value);
                     setErrors({});
@@ -488,7 +511,9 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                   ))}
                 </select>
                 {errors?.assignedToEmail && (
-                  <div className="invalid-feedback">{errors.assignedToEmail}</div>
+                  <div className="invalid-feedback">
+                    {errors.assignedToEmail}
+                  </div>
                 )}
               </div>
 
@@ -526,23 +551,34 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                   id="allocationTypeId"
                   className={`form-select ${errors?.allocationType ? "is-invalid" : ""}`}
                   value={allocationType}
+                  disabled={Boolean(selectedItem) || isSaving}
                   onChange={(e) => {
                     setAllocationType(e.target.value);
                     setErrors({});
                   }}
                 >
-                  {ALLOCATION_TYPE_OPTIONS.map((opt) => (
+                  {ALLOCATION_CREATE_TYPE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
                   ))}
                 </select>
-                {errors?.allocationType && (
-                  <div className="invalid-feedback">{errors.allocationType}</div>
+                {errors?.allocationType ? (
+                  <div className="invalid-feedback">
+                    {errors.allocationType}
+                  </div>
+                ) : (
+                  <div className="form-text">
+                    {selectedItem
+                      ? expectedAllocationType === "CHECKED_OUT"
+                        ? "Reusable items are checked out (OPEN) until returned."
+                        : "Consumable items are issued and closed automatically."
+                      : "Automatically matched to the selected item's consumption mode."}
+                  </div>
                 )}
               </div>
 
-              {!itemNeedsAccounting && (
+              {!itemNeedsAllocationUnit && (
                 <>
                   <div className="col-md-6">
                     <TextInput
@@ -560,8 +596,12 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                   </div>
 
                   <div className="col-md-6">
-                    <label htmlFor="allocationConsumableUomId" className="form-label">
-                      Consumable Unit of Measure <span className="text-danger">*</span>
+                    <label
+                      htmlFor="allocationConsumableUomId"
+                      className="form-label"
+                    >
+                      Consumable Unit of Measure{" "}
+                      <span className="text-danger">*</span>
                     </label>
                     <select
                       id="allocationConsumableUomId"
@@ -569,12 +609,13 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                         errors?.consumableUnitOfMeasure ? "is-invalid" : ""
                       }`}
                       value={consumableUnitOfMeasure}
+                      disabled={Boolean(selectedItem) || isSaving}
                       onChange={(e) => {
                         setConsumableUnitOfMeasure(e.target.value);
                         setErrors({});
                       }}
                     >
-                      {UNIT_OF_MEASURE_OPTIONS.map((uom) => (
+                      {effectiveUomOptions.map((uom) => (
                         <option key={uom.value} value={uom.value}>
                           {uom.label}
                         </option>
@@ -589,40 +630,44 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                 </>
               )}
 
-              {itemNeedsAccounting && (
+              {itemNeedsAllocationUnit && (
                 <>
                   <div className="col-md-6">
                     <TextInput
-                      id={"allocationAccountingQtyId"}
+                      id={"allocationQuantityId"}
                       type={"number"}
                       step={"any"}
-                      label={"Accounting Quantity *"}
-                      placeholder={`Required (${itemAccountingUnit})`}
-                      errors={errors?.accountingQuantity}
+                      label={"Allocation Quantity"}
+                      placeholder={`Required (${itemAllocationUnit})`}
+                      errors={errors?.allocationQuantity}
                       required={true}
-                      value={accountingQuantity}
-                      setValue={setAccountingQuantity}
+                      value={allocationQuantity}
+                      setValue={setAllocationQuantity}
                       onFocus={() => setErrors({})}
                     />
                   </div>
 
                   <div className="col-md-6">
-                    <label htmlFor="allocationAccountingUomId" className="form-label">
-                      Accounting Unit of Measure <span className="text-danger">*</span>
+                    <label
+                      htmlFor="allocationUomId"
+                      className="form-label"
+                    >
+                      Allocation Unit of Measure{" "}
+                      <span className="text-danger">*</span>
                     </label>
                     <input
-                      id="allocationAccountingUomId"
+                      id="allocationUomId"
                       type="text"
                       readOnly
                       disabled
                       className={`form-control-plaintext border rounded px-3 py-2 bg-light ${
-                        errors?.accountingUnitOfMeasure ? "is-invalid" : ""
+                        errors?.allocationUnitOfMeasure ? "is-invalid" : ""
                       }`}
-                      value={accountingUnitOfMeasure}
+                      value={allocationUnitOfMeasure}
                     />
-                    {errors?.accountingUnitOfMeasure && (
+                    {errors?.allocationUnitOfMeasure && (
                       <div className="invalid-feedback">
-                        {errors.accountingUnitOfMeasure}
+                        {errors.allocationUnitOfMeasure}
                       </div>
                     )}
                   </div>
@@ -631,7 +676,10 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
 
               {isLotTracked && (
                 <div className="col-md-6">
-                  <label htmlFor="allocationLotNumbersId" className="form-label">
+                  <label
+                    htmlFor="allocationLotNumbersId"
+                    className="form-label"
+                  >
                     Lot Number(s) <span className="text-danger">*</span>
                   </label>
                   <select
@@ -639,10 +687,13 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                     multiple
                     className={`form-select ${errors?.lotNumbers ? "is-invalid" : ""}`}
                     value={lotNumbers}
-                    disabled={isLoadingIntakes}
+                    disabled={isLoadingIntakes || isSaving}
                     onChange={(event) => {
                       setLotNumbers(
-                        Array.from(event.target.selectedOptions, (option) => option.value)
+                        Array.from(
+                          event.target.selectedOptions,
+                          (option) => option.value
+                        )
                       );
                       setErrors({});
                     }}
@@ -664,7 +715,10 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
 
               {isSerialTracked && (
                 <div className="col-md-6">
-                  <label htmlFor="allocationSerialNumbersId" className="form-label">
+                  <label
+                    htmlFor="allocationSerialNumbersId"
+                    className="form-label"
+                  >
                     Serial Number(s) <span className="text-danger">*</span>
                   </label>
                   <select
@@ -674,10 +728,13 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                       errors?.serialNumbers ? "is-invalid" : ""
                     }`}
                     value={serialNumbers}
-                    disabled={isLoadingIntakes}
+                    disabled={isLoadingIntakes || isSaving}
                     onChange={(event) => {
                       setSerialNumbers(
-                        Array.from(event.target.selectedOptions, (option) => option.value)
+                        Array.from(
+                          event.target.selectedOptions,
+                          (option) => option.value
+                        )
                       );
                       setErrors({});
                     }}
@@ -689,7 +746,9 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                     ))}
                   </select>
                   {errors?.serialNumbers && (
-                    <div className="invalid-feedback">{errors.serialNumbers}</div>
+                    <div className="invalid-feedback">
+                      {errors.serialNumbers}
+                    </div>
                   )}
                   <div className="form-text">
                     Select exactly one serial number per allocated unit.
@@ -710,9 +769,11 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
                 <textarea
                   id="allocationNotesId"
                   rows="2"
+                  maxLength="2000"
                   className={`form-control ${errors?.notes ? "is-invalid" : ""}`}
                   placeholder="Optional notes"
                   value={notes}
+                  disabled={isSaving}
                   onChange={(e) => {
                     setNotes(e.target.value);
                     setErrors({});
@@ -730,13 +791,15 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
               type="button"
               className="btn btn-primary"
               onClick={handleSaveAllocation}
+              disabled={isSaving}
             >
-              Save
+              {isSaving ? "Saving..." : "Save"}
             </button>
             <button
               type="button"
               className="btn btn-danger"
-              onClick={closeModal}
+              onClick={toggle}
+              disabled={isSaving}
             >
               Close
             </button>
@@ -745,6 +808,11 @@ const AllocationEditModal = ({ isOpen, toggle, handleSubmit, title }) => {
       </div>
     </div>
   );
+};
+
+const AllocationEditModal = ({ isOpen, ...props }) => {
+  if (!isOpen) return null;
+  return <AllocationEditModalContent {...props} />;
 };
 
 export default AllocationEditModal;
