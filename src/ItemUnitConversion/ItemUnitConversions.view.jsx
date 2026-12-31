@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { DataTableCard } from "../shared/components";
 import useDataModal from "../shared/hooks/useDataModal";
 import useEditModal from "../shared/hooks/useEditModal";
@@ -37,6 +38,14 @@ const ItemUnitConversions = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
+
+  useEffect(() => {
+    if (!actionNotice) return undefined;
+    const timeoutId = setTimeout(() => {
+      setActionNotice("");
+    }, 2000);
+    return () => clearTimeout(timeoutId);
+  }, [actionNotice]);
 
   const refreshConversions = useCallback(() => refetch(), [refetch]);
 
@@ -103,6 +112,21 @@ const ItemUnitConversions = () => {
       <div className="container-fluid px-2 px-sm-3 px-md-4 mt-3 mt-md-5 min-w-0">
         <div className="row">
           <div className="col-12 col-xl-11 min-w-0">
+            <div className="d-flex justify-content-end mb-2">
+              <Link
+                to="/inventory/item-intake"
+                className="btn btn-outline-dark btn-sm"
+                style={{
+                  "--bs-btn-color": "#000",
+                  "--bs-btn-border-color": "#000",
+                  "--bs-btn-hover-color": "#fff",
+                  "--bs-btn-hover-bg": "#000",
+                  "--bs-btn-hover-border-color": "#000",
+                }}
+              >
+                Go to Item Intake
+              </Link>
+            </div>
             {actionError && (
               <div className="alert alert-danger" role="alert">
                 {actionError}

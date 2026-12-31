@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { TextInput } from "../shared/components/InputComponents";
 import { createItemValidate } from "./item.validation";
 import itemService from "./item.service";
+import uomService from "../UOM/uom.service";
 import {
   ITEM_TYPES,
   DEFAULT_ITEM_TYPE,
@@ -10,7 +11,6 @@ import {
   DEFAULT_IS_ALLOCATED,
   TRACKED_BY_OPTIONS,
   DEFAULT_TRACKED_BY,
-  UNIT_OF_MEASURE_OPTIONS,
   DEFAULT_UNIT_OF_MEASURE,
   DEFAULT_HAS_EXPIRY,
   DEFAULT_SAFETY_STOCK,
@@ -29,17 +29,16 @@ const toHasExpiryChoice = (value) => {
   return "";
 };
 
-const resolveFallbackAllocationUom = (
-  unitOfMeasure,
-  options = UNIT_OF_MEASURE_OPTIONS
-) => {
+const resolveFallbackAllocationUom = (unitOfMeasure, options = []) => {
   const distinct = options.find((opt) => opt.value !== unitOfMeasure);
   return distinct?.value || "";
 };
 
 const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [errors, setErrors] = useState({});
-  const [uomOptions, setUomOptions] = useState(UNIT_OF_MEASURE_OPTIONS);
+  const [uomOptions, setUomOptions] = useState([]);
+  const [isLoadingUoms, setIsLoadingUoms] = useState(false);
+  const [uomLoadError, setUomLoadError] = useState("");
   const [itemNumber, setItemNumber] = useState("");
   const [itemType, setItemType] = useState(DEFAULT_ITEM_TYPE);
   const [consumptionMode, setConsumptionMode] = useState(
@@ -53,9 +52,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [safetyStock, setSafetyStock] = useState(String(DEFAULT_SAFETY_STOCK));
   const [unitOfMeasure, setUnitOfMeasure] = useState(DEFAULT_UNIT_OF_MEASURE);
   const [sameAsUnitOfMeasure, setSameAsUnitOfMeasure] = useState(true);
-  const [unitOfAllocation, setUnitOfAllocation] = useState(
-    resolveFallbackAllocationUom(DEFAULT_UNIT_OF_MEASURE)
-  );
+  const [unitOfAllocation, setUnitOfAllocation] = useState("");
   const [description, setDescription] = useState("");
 
   const isEditing = Boolean(data?.id);
@@ -63,13 +60,20 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const isReusable = consumptionMode === "REUSABLE";
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     let active = true;
 
-    itemService
-      .getUnitsOfMeasure()
-      .then((res) => {
-        if (!active || res?.isError) return;
+    const loadUnitsOfMeasure = async () => {
+      setIsLoadingUoms(true);
+      setUomLoadError("");
+      try {
+        const res = await uomService.getAllUoms();
+        if (!active) return;
+        if (res?.isError) {
+          throw new Error(
+            res?.data?.message || "Failed to load units of measure."
+          );
+        }
         const list = Array.isArray(res?.data)
           ? res.data
           : Array.isArray(res?.data?.results)
@@ -84,29 +88,52 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
               label: uom?.name ? `${uom.name} (${code})` : code,
             };
           });
-        if (mapped.length > 0) {
-          setUomOptions(mapped);
-        }
-      })
-      .catch(() => {
-        // Fall back to static UNIT_OF_MEASURE_OPTIONS
-      });
+        setUomOptions(mapped);
 
+        if (mapped.length > 0 && !data?.id) {
+          setUnitOfMeasure((prev) => {
+            if (prev && mapped.some((opt) => opt.value === prev)) {
+              return prev;
+            }
+            const defaultMatch = mapped.find(
+              (opt) => opt.value === DEFAULT_UNIT_OF_MEASURE
+            );
+            return defaultMatch?.value || mapped[0].value;
+          });
+        }
+      } catch (loadError) {
+        console.error("Failed to load units of measure:", loadError);
+        if (active) {
+          setUomOptions([]);
+          setUomLoadError(
+            loadError?.response?.data?.message ||
+              loadError?.message ||
+              "Failed to load units of measure from server."
+          );
+        }
+      } finally {
+        if (active) setIsLoadingUoms(false);
+      }
+    };
+
+    loadUnitsOfMeasure();
     return () => {
       active = false;
     };
-  }, [isOpen]);
+  }, [isOpen, data?.id]);
 
   const effectiveUomOptions = useMemo(() => {
     const map = new Map(uomOptions.map((opt) => [opt.value, opt]));
-    for (const candidate of [unitOfMeasure, unitOfAllocation]) {
-      const code = candidate ? String(candidate).trim().toUpperCase() : "";
-      if (code && !map.has(code)) {
-        map.set(code, { value: code, label: code });
+    if (isEditing) {
+      for (const candidate of [data?.unitOfMeasure, data?.unitOfAllocation]) {
+        const code = candidate ? String(candidate).trim().toUpperCase() : "";
+        if (code && !map.has(code)) {
+          map.set(code, { value: code, label: code });
+        }
       }
     }
     return Array.from(map.values());
-  }, [uomOptions, unitOfMeasure, unitOfAllocation]);
+  }, [uomOptions, isEditing, data?.unitOfMeasure, data?.unitOfAllocation]);
 
   const allocationUomOptions = useMemo(
     () => effectiveUomOptions.filter((opt) => opt.value !== unitOfMeasure),
@@ -123,7 +150,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     setSafetyStock(String(DEFAULT_SAFETY_STOCK));
     setUnitOfMeasure(DEFAULT_UNIT_OF_MEASURE);
     setSameAsUnitOfMeasure(true);
-    setUnitOfAllocation(resolveFallbackAllocationUom(DEFAULT_UNIT_OF_MEASURE));
+    setUnitOfAllocation("");
     setDescription("");
     setErrors({});
   }, []);
@@ -159,9 +186,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       setUnitOfMeasure(nextUom);
       setSameAsUnitOfMeasure(!hasAllocationUom);
       setUnitOfAllocation(
-        hasAllocationUom
-          ? String(data.unitOfAllocation).trim()
-          : resolveFallbackAllocationUom(nextUom)
+        hasAllocationUom ? String(data.unitOfAllocation).trim() : ""
       );
       setDescription(data?.description || "");
     } else {
@@ -182,26 +207,31 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       });
     }
 
+    const effectiveIsAllocated =
+      consumptionMode === "REUSABLE" ? true : Boolean(isAllocated);
+    const effectiveSameAsUnitOfMeasure =
+      !effectiveIsAllocated || sameAsUnitOfMeasure;
+
     const trimmedAllocationUom =
       unitOfAllocation && String(unitOfAllocation).trim() !== ""
         ? String(unitOfAllocation).trim().toUpperCase()
         : resolveFallbackAllocationUom(unitOfMeasure, effectiveUomOptions);
 
-    if (!sameAsUnitOfMeasure && !trimmedAllocationUom) {
+    if (!effectiveSameAsUnitOfMeasure && !trimmedAllocationUom) {
       return setErrors({
         unitOfAllocation: "Please select a Unit of Allocation",
       });
     }
 
-    if (!sameAsUnitOfMeasure && trimmedAllocationUom === unitOfMeasure) {
+    if (
+      !effectiveSameAsUnitOfMeasure &&
+      trimmedAllocationUom === unitOfMeasure
+    ) {
       return setErrors({
         unitOfAllocation:
           "Unit of Allocation must be different from Unit of Measure",
       });
     }
-
-    const effectiveIsAllocated =
-      consumptionMode === "REUSABLE" ? true : Boolean(isAllocated);
 
     const payload = {
       itemNumber,
@@ -213,7 +243,9 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
       safetyStock: safetyStock === "" ? "" : Number(safetyStock),
       unitOfMeasure,
       description,
-      ...(sameAsUnitOfMeasure ? {} : { unitOfAllocation: trimmedAllocationUom }),
+      ...(effectiveSameAsUnitOfMeasure
+        ? {}
+        : { unitOfAllocation: trimmedAllocationUom }),
     };
 
     const [value, err] = await createItemValidate(payload);
@@ -231,9 +263,11 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
     const requestBody = data?.id
       ? {
           ...validatedPayload,
-          unitOfAllocation: sameAsUnitOfMeasure ? null : trimmedAllocationUom,
+          unitOfAllocation: effectiveSameAsUnitOfMeasure
+            ? null
+            : trimmedAllocationUom,
         }
-      : sameAsUnitOfMeasure
+      : effectiveSameAsUnitOfMeasure
         ? Object.fromEntries(
             Object.entries(validatedPayload).filter(
               ([key]) => key !== "unitOfAllocation"
@@ -311,6 +345,12 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
             {errors?.form && (
               <div className="alert alert-danger" role="alert">
                 {errors.form}
+              </div>
+            )}
+
+            {uomLoadError && (
+              <div className="alert alert-danger" role="alert">
+                {uomLoadError}
               </div>
             )}
 
@@ -439,6 +479,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                       checked={!isAllocated}
                       onChange={() => {
                         setIsAllocated(false);
+                        setSameAsUnitOfMeasure(true);
                         setErrors({});
                       }}
                     />
@@ -475,7 +516,11 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                 </label>
                 <select
                   id="itemUnitOfMeasureId"
-                  disabled={isLockedByQuantity}
+                  disabled={
+                    isLockedByQuantity ||
+                    isLoadingUoms ||
+                    effectiveUomOptions.length === 0
+                  }
                   className={`form-select ${errors?.unitOfMeasure ? "is-invalid" : ""}`}
                   value={unitOfMeasure}
                   onChange={(e) => {
@@ -489,11 +534,17 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                     setErrors({});
                   }}
                 >
-                  {effectiveUomOptions.map((uom) => (
-                    <option key={uom.value} value={uom.value}>
-                      {uom.label}
-                    </option>
-                  ))}
+                  {isLoadingUoms ? (
+                    <option value="">Loading units of measure...</option>
+                  ) : effectiveUomOptions.length === 0 ? (
+                    <option value="">No units of measure available</option>
+                  ) : (
+                    effectiveUomOptions.map((uom) => (
+                      <option key={uom.value} value={uom.value}>
+                        {uom.label}
+                      </option>
+                    ))
+                  )}
                 </select>
                 {errors?.unitOfMeasure && (
                   <div className="invalid-feedback">{errors.unitOfMeasure}</div>
@@ -501,89 +552,105 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
               </div>
 
               {/* Unit of Allocation */}
-              <div className="col-md-6">
-                <span className="form-label d-block mb-1">Unit of Allocation</span>
-                <div className="form-text mt-0 mb-2">Same As Unit of Measure?</div>
-                <div className="d-flex gap-4 mb-2">
-                  <div className="form-check">
-                    <input
-                      id="sameAsUnitOfMeasureYesId"
-                      name="sameAsUnitOfMeasure"
-                      type="radio"
-                      disabled={isLockedByQuantity}
-                      className="form-check-input"
-                      checked={sameAsUnitOfMeasure}
-                      onChange={() => {
-                        setSameAsUnitOfMeasure(true);
-                        setErrors({});
-                      }}
-                    />
-                    <label
-                      htmlFor="sameAsUnitOfMeasureYesId"
-                      className="form-check-label"
-                    >
-                      Yes
-                    </label>
+              {(isReusable || Boolean(isAllocated)) && (
+                <div className="col-md-6">
+                  <span className="form-label d-block mb-1">
+                    Unit of Allocation
+                  </span>
+                  <div className="form-text mt-0 mb-2">
+                    Same As Unit of Measure?
                   </div>
-                  <div className="form-check">
-                    <input
-                      id="sameAsUnitOfMeasureNoId"
-                      name="sameAsUnitOfMeasure"
-                      type="radio"
-                      disabled={isLockedByQuantity}
-                      className="form-check-input"
-                      checked={!sameAsUnitOfMeasure}
-                      onChange={() => {
-                        setSameAsUnitOfMeasure(false);
-                        setUnitOfAllocation((prev) =>
-                          prev && prev !== unitOfMeasure
-                            ? prev
-                            : resolveFallbackAllocationUom(
-                                unitOfMeasure,
-                                effectiveUomOptions
-                              )
-                        );
-                        setErrors({});
-                      }}
-                    />
-                    <label
-                      htmlFor="sameAsUnitOfMeasureNoId"
-                      className="form-check-label"
-                    >
-                      No
-                    </label>
+                  <div className="d-flex gap-4 mb-2">
+                    <div className="form-check">
+                      <input
+                        id="sameAsUnitOfMeasureYesId"
+                        name="sameAsUnitOfMeasure"
+                        type="radio"
+                        disabled={isLockedByQuantity}
+                        className="form-check-input"
+                        checked={sameAsUnitOfMeasure}
+                        onChange={() => {
+                          setSameAsUnitOfMeasure(true);
+                          setErrors({});
+                        }}
+                      />
+                      <label
+                        htmlFor="sameAsUnitOfMeasureYesId"
+                        className="form-check-label"
+                      >
+                        Yes
+                      </label>
+                    </div>
+                    <div className="form-check">
+                      <input
+                        id="sameAsUnitOfMeasureNoId"
+                        name="sameAsUnitOfMeasure"
+                        type="radio"
+                        disabled={isLockedByQuantity}
+                        className="form-check-input"
+                        checked={!sameAsUnitOfMeasure}
+                        onChange={() => {
+                          setSameAsUnitOfMeasure(false);
+                          setUnitOfAllocation((prev) =>
+                            prev && prev !== unitOfMeasure
+                              ? prev
+                              : resolveFallbackAllocationUom(
+                                  unitOfMeasure,
+                                  effectiveUomOptions
+                                )
+                          );
+                          setErrors({});
+                        }}
+                      />
+                      <label
+                        htmlFor="sameAsUnitOfMeasureNoId"
+                        className="form-check-label"
+                      >
+                        No
+                      </label>
+                    </div>
                   </div>
-                </div>
 
-                {!sameAsUnitOfMeasure && (
-                  <>
-                    <select
-                      id="itemUnitOfAllocationId"
-                      aria-label="Unit of Allocation"
-                      disabled={isLockedByQuantity}
-                      className={`form-select ${
-                        errors?.unitOfAllocation ? "is-invalid" : ""
-                      }`}
-                      value={unitOfAllocation}
-                      onChange={(e) => {
-                        setUnitOfAllocation(e.target.value);
-                        setErrors({});
-                      }}
-                    >
-                      {allocationUomOptions.map((uom) => (
-                        <option key={uom.value} value={uom.value}>
-                          {uom.label}
-                        </option>
-                      ))}
-                    </select>
-                    {errors?.unitOfAllocation && (
-                      <div className="invalid-feedback">
-                        {errors.unitOfAllocation}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+                  {!sameAsUnitOfMeasure && (
+                    <>
+                      <select
+                        id="itemUnitOfAllocationId"
+                        aria-label="Unit of Allocation"
+                        disabled={
+                          isLockedByQuantity ||
+                          isLoadingUoms ||
+                          allocationUomOptions.length === 0
+                        }
+                        className={`form-select ${
+                          errors?.unitOfAllocation ? "is-invalid" : ""
+                        }`}
+                        value={unitOfAllocation}
+                        onChange={(e) => {
+                          setUnitOfAllocation(e.target.value);
+                          setErrors({});
+                        }}
+                      >
+                        {isLoadingUoms ? (
+                          <option value="">Loading units of measure...</option>
+                        ) : allocationUomOptions.length === 0 ? (
+                          <option value="">No other units available</option>
+                        ) : (
+                          allocationUomOptions.map((uom) => (
+                            <option key={uom.value} value={uom.value}>
+                              {uom.label}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                      {errors?.unitOfAllocation && (
+                        <div className="invalid-feedback">
+                          {errors.unitOfAllocation}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* Tracked By Dropdown */}
               <div className="col-md-6">
@@ -691,6 +758,7 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
             <button
               type="button"
               className="btn btn-primary"
+              disabled={isLoadingUoms || effectiveUomOptions.length === 0}
               onClick={handleSaveItem}
             >
               Save

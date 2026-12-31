@@ -1,11 +1,19 @@
 import authService from "../Auth/auth.service";
 
+const STATUS_BADGE_CLASSES = {
+  ACTIVE: "bg-success",
+  DRAFT: "bg-warning text-dark",
+  ARCHIVED: "bg-secondary",
+};
+
 const formatDate = (value) => {
   if (!value) {
     return "-";
   }
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleDateString();
 };
 
 const bomColumns = (
@@ -29,13 +37,26 @@ const bomColumns = (
       sortable: true,
     },
     {
+      name: "Status",
+      field: "revisionStatus",
+      width: "120px",
+      selector: (row) => {
+        const status = row?.revisionStatus || row?.status;
+        if (!status) {
+          return <span className="text-muted">-</span>;
+        }
+        const badgeClass =
+          STATUS_BADGE_CLASSES[String(status).toUpperCase()] || "bg-secondary";
+        return <span className={`badge ${badgeClass}`}>{status}</span>;
+      },
+      sortable: false,
+    },
+    {
       name: "Assembly Notes",
       field: "assembly_notes",
       maxWidth: "320px",
       selector: (row) => (
-        <span className="name-text">
-          {row?.assemblyNotes || "-"}
-        </span>
+        <span className="name-text">{row?.assemblyNotes || "-"}</span>
       ),
       sortable: true,
     },
@@ -44,7 +65,9 @@ const bomColumns = (
       field: "updated_at",
       width: "130px",
       selector: (row) => (
-        <span className="name-text">{formatDate(row?.updatedAt || row?.createdAt)}</span>
+        <span className="name-text">
+          {formatDate(row?.updatedAt || row?.createdAt)}
+        </span>
       ),
       sortable: true,
     },

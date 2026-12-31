@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import useEditModal from "../shared/hooks/useEditModal";
 import { DataTableCard } from "../shared/components";
 import AllocationEditModal from "./AllocationEditModal";
@@ -38,6 +38,14 @@ const Allocations = () => {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
+
+  useEffect(() => {
+    if (!actionNotice) return undefined;
+    const timeoutId = setTimeout(() => {
+      setActionNotice("");
+    }, 2000);
+    return () => clearTimeout(timeoutId);
+  }, [actionNotice]);
 
   const runTransition = useCallback(
     async (id, transition, description, pastTense) => {

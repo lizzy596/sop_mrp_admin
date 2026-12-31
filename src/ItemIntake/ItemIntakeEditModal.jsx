@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from "react";
+import { Link } from "react-router";
 import { TextInput } from "../shared/components/InputComponents";
 import {
   createItemIntakeValidate,
@@ -991,8 +992,14 @@ const ItemIntakeEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
                     !conversionLoadError &&
                     matchingUnitConversions.length === 0 && (
                       <div className="form-text">
-                        Create a conversion in Inventory &gt; Item Unit
-                        Conversions before submitting this intake.
+                        Create a conversion in{" "}
+                        <Link
+                          to="/system/unit-conversions"
+                          onClick={closeModal}
+                        >
+                          Item Unit Conversions
+                        </Link>{" "}
+                        before submitting this intake.
                       </div>
                     )}
                 </div>

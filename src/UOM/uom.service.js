@@ -1,7 +1,18 @@
 import authHttp from "../Auth/authHttp.service";
+import queryString from "query-string";
 
-export function getAllUoms() {
-  return authHttp.get("/api/units-of-measure");
+export function getAllUoms(params = {}) {
+  const query = queryString.stringify(
+    {
+      page: 1,
+      limit: 40,
+      sortBy: "code",
+      sortDir: "ASC",
+      ...params,
+    },
+    { skipNull: true, skipEmptyString: true }
+  );
+  return authHttp.get(`/api/units-of-measure?${query}`);
 }
 
 export function getUomByCode(code) {

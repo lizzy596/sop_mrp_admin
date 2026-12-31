@@ -2,7 +2,7 @@ import authService from "../Auth/auth.service";
 
 const ALLOCATION_TYPE_BADGE = {
   ISSUED: "bg-primary",
-  CHECKED_OUT: "bg-info text-dark",
+  CHECKED_OUT: "bg-info text-light",
   RETURNED: "bg-success",
   CANCELLED: "bg-danger",
 };

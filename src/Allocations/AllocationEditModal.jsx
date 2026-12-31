@@ -97,7 +97,12 @@ const AllocationEditModalContent = ({ toggle, handleSubmit, title }) => {
   );
 
   const allocatableItems = useMemo(
-    () => items.filter((item) => Number(item?.quantity) > 0),
+    () =>
+      items.filter(
+        (item) =>
+          (item?.isAllocated === true || item?.is_allocated === true) &&
+          Number(item?.quantity) > 0
+      ),
     [items]
   );
 
@@ -263,7 +268,7 @@ const AllocationEditModalContent = ({ toggle, handleSubmit, title }) => {
     } else if (
       !allocatableItems.some((item) => String(item.id) === String(itemId))
     ) {
-      nextErrors.itemId = "Select an item with available stock.";
+      nextErrors.itemId = "Select an allocated item with available stock.";
     }
     if (!userEmails.some((user) => user.email === assignedToEmail)) {
       nextErrors.assignedToEmail = "Assigned user email is required";
@@ -476,7 +481,7 @@ const AllocationEditModalContent = ({ toggle, handleSubmit, title }) => {
                 )}
                 {!isLoadingItems && allocatableItems.length === 0 && (
                   <div className="form-text">
-                    No items with available stock are available.
+                    No allocated items with available stock are available.
                   </div>
                 )}
               </div>

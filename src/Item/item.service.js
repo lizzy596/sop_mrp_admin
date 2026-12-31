@@ -28,9 +28,21 @@ export function getTimeSeries(params) {
   return authHttp.get(`/api/items/timeSeries?${query}`);
 }
 
-export function getUnitsOfMeasure() {
-  return authHttp.get("/api/units-of-measure");
+export function getUnitsOfMeasure(params = {}) {
+  const query = queryString.stringify(
+    {
+      page: 1,
+      limit: 40,
+      sortBy: "code",
+      sortDir: "ASC",
+      ...params,
+    },
+    { skipNull: true, skipEmptyString: true }
+  );
+  return authHttp.get(`/api/units-of-measure?${query}`);
 }
+
+
 
 const itemService = {
   createItem,
