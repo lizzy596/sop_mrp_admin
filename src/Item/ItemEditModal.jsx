@@ -292,7 +292,12 @@ const ItemEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">
-              {title} {data?.id ? `#${data.id}` : ""}
+              <span>
+  {title} :{" "}
+  {data?.itemNumber && (
+    <strong>{data.itemNumber}</strong>
+  )}
+</span>
             </h5>
             <button
               type="button"
