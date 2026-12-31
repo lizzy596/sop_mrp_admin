@@ -16,6 +16,8 @@ import TransactionTypes from '../../Labels/TransactionTypes/TransactionTypes.vie
 import VarianceCodes from '../../Labels/VarianceCode/VarianceCodes.view';
 import AdjustmentCodes from '../../Labels/AdjustmentCodes/AdjustmentCodes.view';
 import Allocations from '../../Allocations/Allocations.view';
+import InventoryTransactions from '../../InventoryTransactions/InventoryTransactions.view';
+import InventoryAdjustments from '../../InventoryAdjustments/InventoryAdjustments.view';
 import Boms from '../../Bom/Boms.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
 import WorkOrderReservations from '../../WorkOrderReservations/WorkOrderReservation.view';
@@ -93,6 +95,20 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: Allocations,
+  },
+  {
+    path: '/inventory/transactions',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: InventoryTransactions,
+  },
+  {
+    path: '/inventory/adjustments',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: InventoryAdjustments,
   },
    {
     path: '/production/boms',

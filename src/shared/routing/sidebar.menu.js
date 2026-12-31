@@ -18,6 +18,7 @@ import {
   faTags,
   faArrowRightArrowLeft,
   faSliders,
+  faScaleBalanced,
 } from "@fortawesome/free-solid-svg-icons";
 
 const sidebarMenuList = [
@@ -55,6 +56,18 @@ const sidebarMenuList = [
         label: "Allocations",
         path: "/inventory/allocations",
         icon: faChartPie,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Transactions",
+        path: "/inventory/transactions",
+        icon: faArrowRightArrowLeft,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Adjustments",
+        path: "/inventory/adjustments",
+        icon: faScaleBalanced,
         roles: ["systemAdmin", "admin"],
       },
     ],
