@@ -3,6 +3,8 @@ import { useQuery } from "react-query";
 import { Link, useLocation, useParams } from "react-router";
 import { DataTableCard } from "../shared/components";
 import { SearchDataProvider } from "../shared/context/search-context";
+import useEditModal from "../shared/hooks/useEditModal";
+import BomEditModal from "./BomEditModal";
 import BomRevisionModal from "./BomRevisionModal";
 import bomService from "./bom.service";
 import bomRevisionColumns from "./bomRevisions.table";
@@ -22,6 +24,7 @@ const BomRevisions = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [sortBy, setSortBy] = useState("revisionNumber:desc");
+  const [actionError, setActionError] = useState("");
 
   const [selectedRevision, setSelectedRevision] = useState(null);
   const [revisionItems, setRevisionItems] = useState([]);
@@ -30,9 +33,17 @@ const BomRevisions = () => {
   const [modalError, setModalError] = useState("");
 
   const {
+    selectedEditItem,
+    setSelectedEditItem,
+    isEditOpen,
+    setIsEditOpen,
+  } = useEditModal();
+
+  const {
     data: revisionsData,
     isLoading,
     error: loadError,
+    refetch,
   } = useQuery(
     ["bomRevisions", bomId],
     async () => {
@@ -143,6 +154,34 @@ const BomRevisions = () => {
     }
   }, []);
 
+  const editRevisionDetails = useCallback(
+    async (revision) => {
+      setActionError("");
+      try {
+        const res = await bomService.getBomRevisionWithItems(revision.id);
+        if (res?.isError) {
+          setActionError(
+            res?.data?.message || "Failed to load BOM revision for editing."
+          );
+          return;
+        }
+        setSelectedEditItem(res.data);
+        setIsEditOpen(true);
+      } catch (err) {
+        console.error("Failed to load BOM revision for editing:", err);
+        setActionError(
+          getErrorMessage(err, "Failed to load BOM revision for editing.")
+        );
+      }
+    },
+    [setIsEditOpen, setSelectedEditItem]
+  );
+
+  const handleRefreshRevisions = useCallback(() => {
+    setActionError("");
+    refetch();
+  }, [refetch]);
+
   const closeModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedRevision(null);
@@ -153,6 +192,12 @@ const BomRevisions = () => {
   const title = itemNumber
     ? `BOM Revisions: ${itemNumber}`
     : `BOM Revisions (#${bomId})`;
+
+  const displayError =
+    actionError ||
+    (loadError
+      ? getErrorMessage(loadError, "Failed to load BOM revisions.")
+      : "");
 
   return (
     <SearchDataProvider
@@ -191,15 +236,18 @@ const BomRevisions = () => {
               </Link>
             </div>
 
-            {loadError && (
+            {displayError && (
               <div className="alert alert-danger" role="alert">
-                {getErrorMessage(loadError, "Failed to load BOM revisions.")}
+                {displayError}
               </div>
             )}
 
             <DataTableCard
               title={title}
-              columns={bomRevisionColumns(viewRevisionDetails)}
+              columns={bomRevisionColumns(
+                viewRevisionDetails,
+                editRevisionDetails
+              )}
             />
           </div>
         </div>
@@ -213,6 +261,14 @@ const BomRevisions = () => {
           assemblyNotes={assemblyNotes}
           isLoadingItems={isLoadingItems}
           error={modalError}
+        />
+
+        <BomEditModal
+          isOpen={isEditOpen}
+          toggle={() => setIsEditOpen((prev) => !prev)}
+          data={selectedEditItem}
+          handleSubmit={handleRefreshRevisions}
+          title="Edit Bom"
         />
       </div>
     </SearchDataProvider>

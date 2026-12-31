@@ -474,7 +474,6 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const handleAddComponent = () => {
     const tempId = `new-${nextTempIdRef.current++}`;
     setComponents((prev) => [
-      ...prev,
       {
         id: tempId,
         bomItemId: null,
@@ -488,6 +487,7 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
         notes: "",
         isExisting: false,
       },
+      ...prev,
     ]);
     setHasUnsavedComponentChanges(true);
   };
