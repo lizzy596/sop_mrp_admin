@@ -51,6 +51,14 @@ const WorkOrders = () => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
+    if (!actionNotice) return undefined;
+    const timeoutId = setTimeout(() => {
+      setActionNotice("");
+    }, 2000);
+    return () => clearTimeout(timeoutId);
+  }, [actionNotice]);
+
+  useEffect(() => {
     let isMounted = true;
 
     const loadDropdownOptions = async () => {
@@ -238,22 +246,9 @@ const WorkOrders = () => {
         isSearch: true,
       }}
     >
-      <style>{`
-        .work-orders-scroll {
-          width: 100%;
-          overflow-x: auto;
-          -webkit-overflow-scrolling: touch;
-        }
-        .work-orders-scroll .rdt_Table,
-        .work-orders-scroll .table {
-          min-width: 1240px;
-          width: max-content;
-        }
-      `}</style>
-
-      <div className="container-fluid px-3 px-md-4 mt-5">
+      <div className="container-fluid px-3 px-md-4 mt-5 min-w-0">
         <div className="row">
-          <div className="col-12 col-xl-11">
+          <div className="col-12 col-xl-11 min-w-0">
             {actionError && (
               <div className="alert alert-danger" role="alert">
                 {actionError}
@@ -264,17 +259,15 @@ const WorkOrders = () => {
                 {actionNotice}
               </div>
             )}
-            <div className="work-orders-scroll">
-              <DataTableCard
-                title={"Work Orders"}
-                columns={workOrderColumns(
-                  getWorkOrderDetails,
-                  deleteById,
-                  editWorkOrderDetails,
-                  isDeleting
-                )}
-              />
-            </div>
+            <DataTableCard
+              title={"Work Orders"}
+              columns={workOrderColumns(
+                getWorkOrderDetails,
+                deleteById,
+                editWorkOrderDetails,
+                isDeleting
+              )}
+            />
 
             {(role === "admin" ||
               role === "systemAdmin" ||

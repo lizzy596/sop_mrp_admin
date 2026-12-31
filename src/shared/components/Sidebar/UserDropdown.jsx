@@ -5,7 +5,7 @@ const UserDropdown = ({ setIsProfileOpen }) => {
   const [isDropped, setIsDropped] = useState(false);
   const { firstName, lastName, email } = authService.userValue;
   return (
-    <div className="sidebar-bottom d-none d-sm-inline">
+    <div className="sidebar-bottom">
       <div
         className="dropdown mb-3"
         style={{ zIndex: 5, cursor: 'pointer' }}

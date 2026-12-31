@@ -35,7 +35,7 @@ const SideBarMenuItem = ({ item }) => {
             isActiveIcon={item?.isActiveIcon}
           />
 
-          <span className="d-none d-sm-inline menu-item-text">
+          <span className="menu-item-text">
             {item.label}
           </span>
         </button>
@@ -58,7 +58,7 @@ const SideBarMenuItem = ({ item }) => {
           isActive={isActive}
           isActiveIcon={item?.isActiveIcon}
         />
-        <span className="d-none d-sm-inline menu-item-text">
+        <span className="menu-item-text">
           {item.label}
         </span>
       </button>

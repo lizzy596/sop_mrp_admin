@@ -168,22 +168,9 @@ const WorkOrderReservations = () => {
         isSearch: true,
       }}
     >
-      <style>{`
-        .reservations-scroll {
-          width: 100%;
-          overflow-x: auto;
-          -webkit-overflow-scrolling: touch;
-        }
-        .reservations-scroll .rdt_Table,
-        .reservations-scroll .table {
-          min-width: 1080px;
-          width: max-content;
-        }
-      `}</style>
-
-      <div className="container-fluid px-3 px-md-4 mt-5">
+      <div className="container-fluid px-3 px-md-4 mt-5 min-w-0">
         <div className="row">
-          <div className="col-12 col-xl-11">
+          <div className="col-12 col-xl-11 min-w-0">
             <div className="row g-2 mb-3 align-items-end">
               <div className="col-12 col-md-4">
                 <label className="form-label">Work Order</label>

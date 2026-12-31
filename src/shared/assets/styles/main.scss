@@ -39,6 +39,7 @@ body {
 .scrollable-div {
   max-height: 100vh; /* 100% of the viewport height */
   overflow-y: auto; /* Enables vertical scrolling */
+  overflow-x: hidden;
 }
 
 .print-btn-display {
