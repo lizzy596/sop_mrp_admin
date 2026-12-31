@@ -142,6 +142,14 @@ const BomEditModal = ({ isOpen, toggle, data, handleSubmit, title }) => {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    if (!notice) return undefined;
+    const timeoutId = setTimeout(() => {
+      setNotice("");
+    }, 2000);
+    return () => clearTimeout(timeoutId);
+  }, [notice]);
+
+  useEffect(() => {
     if (!isOpen) {
       return;
     }
