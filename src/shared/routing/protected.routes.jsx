@@ -19,6 +19,7 @@ import Allocations from '../../Allocations/Allocations.view';
 import InventoryTransactions from '../../InventoryTransactions/InventoryTransactions.view';
 import InventoryAdjustments from '../../InventoryAdjustments/InventoryAdjustments.view';
 import Boms from '../../Bom/Boms.view';
+import BomRevisions from '../../Bom/BomRevisions.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
 import WorkOrderReservations from '../../WorkOrderReservations/WorkOrderReservation.view';
 import LowStockAlerts from '../../Alerts/LowStockAlert/LowStockAlert.view';
@@ -116,6 +117,13 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: Boms,
+  },
+  {
+    path: '/production/boms/:bomId/revisions',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: BomRevisions,
   },
      {
     path: '/production/workorders',

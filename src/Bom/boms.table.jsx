@@ -20,7 +20,8 @@ const bomColumns = (
   getBomDetails,
   deleteById,
   updateBomById,
-  editBomDetails
+  editBomDetails,
+  viewBomRevisions
 ) => {
   const role = authService.userValue?.role;
 
@@ -35,6 +36,26 @@ const bomColumns = (
         </span>
       ),
       sortable: true,
+    },
+    {
+      name: "Rev #",
+      field: "revisionNumber",
+      width: "90px",
+      selector: (row) => (
+        <span className="name-text">
+          {row?.revisionNumber != null ? `#${row.revisionNumber}` : "-"}
+        </span>
+      ),
+      sortable: false,
+    },
+    {
+      name: "Rev Code",
+      field: "revisionCode",
+      width: "110px",
+      selector: (row) => (
+        <span className="name-text">{row?.revisionCode || "-"}</span>
+      ),
+      sortable: false,
     },
     {
       name: "Status",
@@ -74,8 +95,8 @@ const bomColumns = (
     {
       name: "Actions",
       field: "id",
-      minWidth: "160px",
-      width: "160px",
+      minWidth: "195px",
+      width: "195px",
       selector: (row) => (
         <div
           className="btn-group btn-group-sm flex-nowrap"
@@ -114,6 +135,16 @@ const bomColumns = (
               <i className="bi bi-pencil-square"></i>
             </button>
           )}
+
+          <button
+            type="button"
+            className="btn btn-outline-info"
+            title="View BOM Revisions"
+            aria-label={`View revisions for ${row?.itemNumber || row?.id}`}
+            onClick={() => viewBomRevisions(row)}
+          >
+            <i className="bi bi-clock-history"></i>
+          </button>
         </div>
       ),
     },

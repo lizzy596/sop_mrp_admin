@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BomItem from "./BomItem";
 import bomService from "./bom.service";
 
@@ -19,22 +19,62 @@ const getInitialRevisionId = (data) => {
   return initialRev?.id != null ? String(initialRev.id) : "";
 };
 
-const BomModal = ({ isOpen, toggle, data, title }) => {
-  const [revisions, setRevisions] = useState([]);
-  const [selectedRevisionId, setSelectedRevisionId] = useState("");
-  const [items, setItems] = useState([]);
+const mergeRevisionEmails = (baseRevisions, enrichedRevisions) => {
+  if (!Array.isArray(baseRevisions)) return [];
+  const enrichedById = new Map(
+    (Array.isArray(enrichedRevisions) ? enrichedRevisions : []).map((rev) => [
+      String(rev.id),
+      rev,
+    ])
+  );
+  return baseRevisions.map((rev) => {
+    const match = enrichedById.get(String(rev.id));
+    if (!match) return rev;
+    return {
+      ...rev,
+      createdByEmail: rev.createdByEmail ?? match.createdByEmail ?? null,
+      activatedByEmail: rev.activatedByEmail ?? match.activatedByEmail ?? null,
+    };
+  });
+};
+
+const BomModalContent = ({ toggle, data, title }) => {
+  const [revisions, setRevisions] = useState(() =>
+    Array.isArray(data?.revisions) ? data.revisions : []
+  );
+  const [selectedRevisionId, setSelectedRevisionId] = useState(() =>
+    getInitialRevisionId(data)
+  );
+  const [items, setItems] = useState(() =>
+    Array.isArray(data?.items) ? data.items : []
+  );
   const [isLoadingRevision, setIsLoadingRevision] = useState(false);
   const [error, setError] = useState("");
 
+  const bomId = data?.bom?.id ?? data?.id ?? null;
+
+  // Fetch revisions list to ensure createdByEmail & activatedByEmail are populated
   useEffect(() => {
-    if (!isOpen || !data) {
-      return;
-    }
-    setRevisions(Array.isArray(data?.revisions) ? data.revisions : []);
-    setSelectedRevisionId(getInitialRevisionId(data));
-    setItems(Array.isArray(data?.items) ? data.items : []);
-    setError("");
-  }, [data, isOpen]);
+    if (!bomId) return undefined;
+    let active = true;
+
+    const loadRevisionEmails = async () => {
+      try {
+        const res = await bomService.getBomRevisions(bomId);
+        if (!active || res?.isError || !Array.isArray(res?.data)) return;
+        setRevisions((prev) =>
+          prev.length > 0 ? mergeRevisionEmails(prev, res.data) : res.data
+        );
+      } catch {
+        // Ignore enrichment errors; fallback to existing revision metadata
+      }
+    };
+
+    loadRevisionEmails();
+    return () => {
+      active = false;
+    };
+  }, [bomId]);
 
   const selectedRevision = useMemo(
     () =>
@@ -62,7 +102,7 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
       }
       const payload = res?.data;
       if (Array.isArray(payload?.revisions)) {
-        setRevisions(payload.revisions);
+        setRevisions((prev) => mergeRevisionEmails(payload.revisions, prev));
       }
       setItems(Array.isArray(payload?.items) ? payload.items : []);
     } catch (err) {
@@ -79,13 +119,26 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
   const statusBadgeClass =
     STATUS_BADGE_CLASSES[selectedRevision?.status] || "bg-secondary";
 
+  const createdByDisplay =
+    selectedRevision?.createdByEmail ||
+    (selectedRevision?.createdBy != null
+      ? `User #${selectedRevision.createdBy}`
+      : "-");
+  const activatedByDisplay =
+    selectedRevision?.activatedByEmail ||
+    (selectedRevision?.activatedBy != null
+      ? `User #${selectedRevision.activatedBy}`
+      : "-");
+
   return (
     <div
-      className={`modal fade ${isOpen ? "show" : ""}`}
+      className="modal fade show"
       tabIndex="-1"
-      style={{ display: isOpen ? "block" : "none" }}
+      style={{ display: "block" }}
+      role="dialog"
+      aria-modal="true"
     >
-      <div className="modal-dialog modal-lg">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">
@@ -145,6 +198,34 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
                     ))
                   )}
                 </select>
+              </div>
+
+              <div className="col-md-6">
+                <label htmlFor="bomViewCreatedByEmail" className="form-label">
+                  Created By
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="bomViewCreatedByEmail"
+                  value={createdByDisplay}
+                  disabled
+                  readOnly
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label htmlFor="bomViewActivatedByEmail" className="form-label">
+                  Activated By
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  id="bomViewActivatedByEmail"
+                  value={activatedByDisplay}
+                  disabled
+                  readOnly
+                />
               </div>
 
               <div className="col-12">
@@ -225,6 +306,12 @@ const BomModal = ({ isOpen, toggle, data, title }) => {
       </div>
     </div>
   );
+};
+
+const BomModal = ({ isOpen, data, ...props }) => {
+  if (!isOpen || !data) return null;
+  const bomId = data?.bom?.id ?? data?.id ?? "bom";
+  return <BomModalContent key={bomId} data={data} {...props} />;
 };
 
 export default BomModal;

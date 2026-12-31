@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import useEditModal from "../shared/hooks/useEditModal";
 import { DataTableCard } from "../shared/components";
 import BomEditModal from "./BomEditModal";
@@ -18,7 +19,7 @@ const extractRows = (tableData) => {
   return [];
 };
 
-const resolveRevisionStatus = (revisions) => {
+const resolveDisplayRevision = (revisions) => {
   if (!Array.isArray(revisions) || revisions.length === 0) {
     return null;
   }
@@ -26,18 +27,19 @@ const resolveRevisionStatus = (revisions) => {
     (rev) => String(rev?.status ?? "").toUpperCase() === "ACTIVE"
   );
   if (activeRev) {
-    return activeRev.status;
+    return activeRev;
   }
   const sorted = [...revisions].sort(
     (a, b) => Number(b?.revisionNumber ?? 0) - Number(a?.revisionNumber ?? 0)
   );
-  return sorted[0]?.status ?? null;
+  return sorted[0] ?? null;
 };
 
 const Boms = () => {
+  const navigate = useNavigate();
   const role = authService.userValue?.role;
   const [actionError, setActionError] = useState("");
-  const [statusByBomId, setStatusByBomId] = useState({});
+  const [revisionByBomId, setRevisionByBomId] = useState({});
 
   const {
     data,
@@ -60,12 +62,12 @@ const Boms = () => {
     setIsEditOpen,
   } = useEditModal();
 
-  const loadBomStatuses = useCallback(async (rows) => {
+  const loadBomRevisionsSummary = useCallback(async (rows) => {
     const ids = [
       ...new Set(rows.map((row) => row?.id).filter((id) => id != null)),
     ];
     if (ids.length === 0) {
-      setStatusByBomId({});
+      setRevisionByBomId({});
       return;
     }
 
@@ -76,15 +78,15 @@ const Boms = () => {
             const res = await bomService.getBomRevisions(bomId);
             if (res?.isError) return [bomId, null];
             const revisions = Array.isArray(res?.data) ? res.data : [];
-            return [bomId, resolveRevisionStatus(revisions)];
+            return [bomId, resolveDisplayRevision(revisions)];
           } catch {
             return [bomId, null];
           }
         })
       );
-      setStatusByBomId(Object.fromEntries(entries));
+      setRevisionByBomId(Object.fromEntries(entries));
     } catch (error) {
-      console.error("Failed to load BOM revision statuses:", error);
+      console.error("Failed to load BOM revision summaries:", error);
     }
   }, []);
 
@@ -92,12 +94,12 @@ const Boms = () => {
     let active = true;
     const rows = extractRows(data);
 
-    const fetchStatuses = async () => {
+    const fetchSummaries = async () => {
       const ids = [
         ...new Set(rows.map((row) => row?.id).filter((id) => id != null)),
       ];
       if (ids.length === 0) {
-        if (active) setStatusByBomId({});
+        if (active) setRevisionByBomId({});
         return;
       }
 
@@ -107,53 +109,59 @@ const Boms = () => {
             const res = await bomService.getBomRevisions(bomId);
             if (res?.isError) return [bomId, null];
             const revisions = Array.isArray(res?.data) ? res.data : [];
-            return [bomId, resolveRevisionStatus(revisions)];
+            return [bomId, resolveDisplayRevision(revisions)];
           } catch {
             return [bomId, null];
           }
         })
       );
       if (active) {
-        setStatusByBomId(Object.fromEntries(entries));
+        setRevisionByBomId(Object.fromEntries(entries));
       }
     };
 
-    fetchStatuses();
+    fetchSummaries();
     return () => {
       active = false;
     };
   }, [data]);
 
   const enrichedData = useMemo(() => {
-    const attachStatus = (rows) =>
-      rows.map((row) => ({
-        ...row,
-        revisionStatus:
-          row?.status ?? row?.revisionStatus ?? statusByBomId[row?.id] ?? null,
-      }));
+    const attachRevision = (rows) =>
+      rows.map((row) => {
+        const displayRev = revisionByBomId[row?.id] ?? null;
+        return {
+          ...row,
+          revisionNumber:
+            row?.revisionNumber ?? displayRev?.revisionNumber ?? null,
+          revisionCode: row?.revisionCode ?? displayRev?.revisionCode ?? null,
+          revisionStatus:
+            row?.status ?? row?.revisionStatus ?? displayRev?.status ?? null,
+        };
+      });
 
     if (Array.isArray(data)) {
-      return attachStatus(data);
+      return attachRevision(data);
     }
     if (Array.isArray(data?.results)) {
-      return { ...data, results: attachStatus(data.results) };
+      return { ...data, results: attachRevision(data.results) };
     }
     if (Array.isArray(data?.data?.results)) {
       return {
         ...data,
-        data: { ...data.data, results: attachStatus(data.data.results) },
+        data: { ...data.data, results: attachRevision(data.data.results) },
       };
     }
     if (Array.isArray(data?.data)) {
-      return { ...data, data: attachStatus(data.data) };
+      return { ...data, data: attachRevision(data.data) };
     }
     return data;
-  }, [data, statusByBomId]);
+  }, [data, revisionByBomId]);
 
   const refreshAll = useCallback(async () => {
     const refreshed = await refetch();
-    await loadBomStatuses(extractRows(refreshed?.data ?? data));
-  }, [refetch, loadBomStatuses, data]);
+    await loadBomRevisionsSummary(extractRows(refreshed?.data ?? data));
+  }, [refetch, loadBomRevisionsSummary, data]);
 
   const getBomDetails = useCallback(
     async (id) => {
@@ -193,6 +201,18 @@ const Boms = () => {
       }
     },
     [setSelectedEditItem, setIsEditOpen]
+  );
+
+  const viewBomRevisions = useCallback(
+    (row) => {
+      navigate(`/production/boms/${row.id}/revisions`, {
+        state: {
+          itemNumber: row?.itemNumber || row?.productNumber || "",
+          assemblyNotes: row?.assemblyNotes || "",
+        },
+      });
+    },
+    [navigate]
   );
 
   const deleteById = useCallback(
@@ -274,7 +294,8 @@ const Boms = () => {
                 getBomDetails,
                 deleteById,
                 updateBomById,
-                editBomDetails
+                editBomDetails,
+                viewBomRevisions
               )}
             />
             {(role === "admin" ||
