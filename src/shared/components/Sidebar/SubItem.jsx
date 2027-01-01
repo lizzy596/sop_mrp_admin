@@ -76,7 +76,7 @@ const SubItem = ({ item }) => {
           isActiveIcon={item?.isActiveIcon}
           className="sidebar-subitem-icon"
         />
-        <span className="d-none d-sm-inline menu-item-text sidebar-subitem-text">
+        <span className="menu-item-text sidebar-subitem-text">
           {item.label}
         </span>
       </button>

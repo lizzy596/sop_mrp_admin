@@ -254,12 +254,10 @@ const WorkOrderReservations = () => {
               </div>
             )}
 
-            <div className="reservations-scroll">
-              <DataTableCard
-                title={"Work Order Reservations"}
-                columns={workOrderReservationColumns(getReservationDetails)}
-              />
-            </div>
+            <DataTableCard
+              title={"Work Order Reservations"}
+              columns={workOrderReservationColumns(getReservationDetails)}
+            />
           </div>
         </div>
 

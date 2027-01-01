@@ -63,6 +63,14 @@ const InventoryAdjustments = () => {
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
 
+  useEffect(() => {
+    if (!actionNotice) return undefined;
+    const timeoutId = setTimeout(() => {
+      setActionNotice("");
+    }, 2000);
+    return () => clearTimeout(timeoutId);
+  }, [actionNotice]);
+
   const {
     data,
     page,

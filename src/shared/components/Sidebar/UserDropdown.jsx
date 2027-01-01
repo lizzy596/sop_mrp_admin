@@ -15,13 +15,13 @@ const UserDropdown = ({ setIsProfileOpen }) => {
         }}
       >
         <div
-          className={`d-flex align-items-center text-white text-decoration-none dropdown-toggle ${isDropped ? 'show' : ''
+          className={`d-flex align-items-center mw-100 text-white text-decoration-none dropdown-toggle ${isDropped ? 'show' : ''
             }`}
           id="dropdownUser1"
           data-bs-toggle="dropdown"
           aria-expanded={isDropped ? 'true' : 'false'}
         >
-          <span className="px-2">
+          <span className="px-2 text-truncate">
             {firstName ? `${firstName} ${lastName}` : 'User'}
           </span>
         </div>

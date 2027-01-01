@@ -16,7 +16,7 @@ const SideBarMenuDev = () => {
 
   return (
     <ul
-      className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-center align-items-sm-start w-100"
+      className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-start w-100"
       id="menu"
     >
       {sidebarMenuList.reduce((acc, item, index) => {

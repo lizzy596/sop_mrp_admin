@@ -89,13 +89,22 @@ const getWorkOrderReconciliations = (data) => {
       : [];
 };
 
+const getIntakeAvailableQuantity = (intake) => {
+  const raw =
+    intake?.remainingConsumableQuantity ??
+    intake?.consumableQuantity ??
+    0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
 const getAvailableTrackingOptions = (intakes, trackedBy) => {
   if (trackedBy === "LOT") {
     const quantitiesByLot = new Map();
     for (const intake of intakes) {
       const lotNumber = String(intake?.lotNumber ?? "").trim();
       if (!lotNumber) continue;
-      const quantity = Number(intake?.consumableQuantity ?? 0);
+      const quantity = getIntakeAvailableQuantity(intake);
       quantitiesByLot.set(
         lotNumber,
         (quantitiesByLot.get(lotNumber) ?? 0) + quantity
@@ -108,13 +117,16 @@ const getAvailableTrackingOptions = (intakes, trackedBy) => {
   }
 
   return intakes
-    .filter((intake) => intake?.serialNumber)
-    .map((intake) => ({
-      value: intake.serialNumber,
-      label: `${intake.serialNumber}${
-        intake.expirationDate ? ` (expires ${intake.expirationDate})` : ""
-      }`,
-    }));
+    .filter((intake) => hasValue(intake?.serialNumber))
+    .map((intake) => {
+      const serialNumber = String(intake.serialNumber).trim();
+      return {
+        value: serialNumber,
+        label: `${serialNumber}${
+          intake.expirationDate ? ` (expires ${intake.expirationDate})` : ""
+        }`,
+      };
+    });
 };
 
 const normalizeTrackingList = (list, fallbackString) => {
@@ -162,7 +174,7 @@ const getSelectedLotsAvailableQty = (intakes, selectedLots) => {
   return intakes.reduce((sum, intake) => {
     const lot = String(intake?.lotNumber ?? "").trim();
     if (!lot || !lotSet.has(lot)) return sum;
-    return sum + Number(intake?.consumableQuantity ?? 0);
+    return sum + getIntakeAvailableQuantity(intake);
   }, 0);
 };
 
@@ -492,7 +504,7 @@ const EditWorkOrderModalContent = ({
               );
             }
             const intakes = extractList(response).filter(
-              (intake) => Number(intake?.consumableQuantity) > 0
+              (intake) => getIntakeAvailableQuantity(intake) > 0
             );
             return [String(rec.componentItemId), intakes];
           })
