@@ -21,6 +21,8 @@ import InventoryAdjustments from '../../InventoryAdjustments/InventoryAdjustment
 import Warehouses from '../../warehouse/Warehouses.view';
 import Suppliers from '../../suppliers/Suppliers.view';
 import SupplierItems from '../../suppliers/SupplierItems.view';
+import PurchaseOrders from '../../purchases/PurchaseOrders.view';
+import PurchaseOrderItems from '../../purchases/PurchaseOrderItems.view';
 import Boms from '../../Bom/Boms.view';
 import BomRevisions from '../../Bom/BomRevisions.view';
 import WorkOrders from '../../WorkOrder/WorkOrder.view';
@@ -134,6 +136,20 @@ const protectedRoutes = [
     layout: DashboardLayout,
     roles: ['systemAdmin', 'admin'],
     element: SupplierItems,
+  },
+  {
+    path: '/purchases/orders',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: PurchaseOrders,
+  },
+  {
+    path: '/purchases/items',
+    exact: true,
+    layout: DashboardLayout,
+    roles: ['systemAdmin', 'admin'],
+    element: PurchaseOrderItems,
   },
    {
     path: '/production/boms',

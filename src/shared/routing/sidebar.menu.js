@@ -23,6 +23,9 @@ import {
   faTruck,
   faBoxOpen,
   faBuilding,
+  faCartShopping,
+  faFileInvoiceDollar,
+  faClipboardList,
 } from "@fortawesome/free-solid-svg-icons";
 
 const sidebarMenuList = [
@@ -98,6 +101,26 @@ const sidebarMenuList = [
         label: "Supplier Items",
         path: "/suppliers/items",
         icon: faBoxOpen,
+        roles: ["systemAdmin", "admin"],
+      },
+    ],
+  },
+  {
+    label: "Purchases",
+    path: "/purchases",
+    icon: faCartShopping,
+    roles: ["systemAdmin", "admin"],
+    subItems: [
+      {
+        label: "Purchase Orders",
+        path: "/purchases/orders",
+        icon: faFileInvoiceDollar,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Purchase Items",
+        path: "/purchases/items",
+        icon: faClipboardList,
         roles: ["systemAdmin", "admin"],
       },
     ],
