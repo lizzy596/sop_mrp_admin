@@ -20,6 +20,9 @@ import {
   faSliders,
   faScaleBalanced,
   faWarehouse,
+  faTruck,
+  faBoxOpen,
+  faBuilding,
 } from "@fortawesome/free-solid-svg-icons";
 
 const sidebarMenuList = [
@@ -75,6 +78,26 @@ const sidebarMenuList = [
         label: "Warehouses",
         path: "/inventory/warehouses",
         icon: faWarehouse,
+        roles: ["systemAdmin", "admin"],
+      },
+    ],
+  },
+  {
+    label: "Suppliers",
+    path: "/suppliers",
+    icon: faTruck,
+    roles: ["systemAdmin", "admin"],
+    subItems: [
+      {
+        label: "Suppliers",
+        path: "/suppliers",
+        icon: faBuilding,
+        roles: ["systemAdmin", "admin"],
+      },
+      {
+        label: "Supplier Items",
+        path: "/suppliers/items",
+        icon: faBoxOpen,
         roles: ["systemAdmin", "admin"],
       },
     ],
