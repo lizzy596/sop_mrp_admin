@@ -86,7 +86,6 @@ const InventoryAdjustmentCreateModalContent = ({
   onCreated,
   title = "Create Inventory Adjustment",
 }) => {
-  const [idempotencyKey] = useState(createIdempotencyKey);
   const [transactionTypeCode, setTransactionTypeCode] = useState("ADJUSTMENT");
   const [reasonCode, setReasonCode] = useState("");
   const [reasonNotes, setReasonNotes] = useState("");
@@ -493,6 +492,9 @@ const InventoryAdjustmentCreateModalContent = ({
         });
       }
     }
+
+    const idempotencyKey = createIdempotencyKey();
+    console.log("Inventory adjustment idempotency key:", idempotencyKey);
 
     const payload = {
       transactionTypeCode,
